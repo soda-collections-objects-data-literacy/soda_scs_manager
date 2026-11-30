@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.9.1] - 2026-11-30
+
 ### Fixed
 
 - The Files section of a project page connects Drive again: it checks the
@@ -1366,7 +1368,8 @@ Development line: branch `2.x`. Major release relative to `1.3.x` (projects on s
 
 - Move toward fully Portainer-driven lifecycle for managed services.
 
-[Unreleased]: https://github.com/soda-collections-objects-data-literacy/soda_scs_manager/compare/4.9.0...HEAD
+[Unreleased]: https://github.com/soda-collections-objects-data-literacy/soda_scs_manager/compare/4.9.1...HEAD
+[4.9.1]: https://github.com/soda-collections-objects-data-literacy/soda_scs_manager/compare/4.9.0...4.9.1
 [4.9.0]: https://github.com/soda-collections-objects-data-literacy/soda_scs_manager/compare/4.8.3...4.9.0
 [4.8.3]: https://github.com/soda-collections-objects-data-literacy/soda_scs_manager/compare/4.8.2...4.8.3
 [4.8.2]: https://github.com/soda-collections-objects-data-literacy/soda_scs_manager/compare/4.8.1...4.8.2
