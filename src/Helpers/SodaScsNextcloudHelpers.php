@@ -44,6 +44,17 @@ class SodaScsNextcloudHelpers {
   public const APP_PASSWORD_RETRY_PAUSE_SECONDS = 60;
 
   /**
+   * Results of testStoredCredentials().
+   *
+   * Only Nextcloud's own rejection (401, 403) proves a stored app password
+   * invalid. A 503 during maintenance, a timeout or a network error says
+   * nothing about it.
+   */
+  public const CREDENTIALS_VALID = 'valid';
+  public const CREDENTIALS_INVALID = 'invalid';
+  public const CREDENTIALS_UNKNOWN = 'unknown';
+
+  /**
    * Keycloak attribute for stored Nextcloud username (profile scope).
    */
   public const ATTR_USERNAME = 'nextcloud_login_name';
@@ -171,10 +182,10 @@ class SodaScsNextcloudHelpers {
    * @param string $appPassword
    *   Nextcloud app password.
    *
-   * @return bool
-   *   TRUE if the credentials work.
+   * @return string
+   *   One of the CREDENTIALS_* constants.
    */
-  public function testStoredCredentials(string $username, string $appPassword): bool {
+  public function testStoredCredentials(string $username, string $appPassword): string {
     $requestParams = [
       'appName' => 'test',
       'username' => $username,
@@ -183,7 +194,12 @@ class SodaScsNextcloudHelpers {
     $getRequest = $this->nextcloudServiceActions->buildGetRequest($requestParams);
     $getRequest['timeout'] = 10;
     $getResponse = $this->nextcloudServiceActions->makeRequest($getRequest);
-    return $getResponse['success'] ?? FALSE;
+    if (!empty($getResponse['success'])) {
+      return self::CREDENTIALS_VALID;
+    }
+    return in_array((int) ($getResponse['statusCode'] ?? 0), [401, 403], TRUE)
+      ? self::CREDENTIALS_INVALID
+      : self::CREDENTIALS_UNKNOWN;
   }
 
   /**
@@ -276,7 +292,9 @@ class SodaScsNextcloudHelpers {
       return NULL;
     }
 
-    if (!$this->testStoredCredentials($raw['username'], $raw['appPassword'])) {
+    // Kept when Nextcloud cannot answer (maintenance, timeout): the password
+    // works again once Nextcloud is back.
+    if ($this->testStoredCredentials($raw['username'], $raw['appPassword']) === self::CREDENTIALS_INVALID) {
       $this->clearStoredNextcloudCredentialsForUser($owner);
       $this->loggerFactory->get('soda_scs_manager')->notice(
         'Cleared invalid Nextcloud app password for Keycloak user @id.',

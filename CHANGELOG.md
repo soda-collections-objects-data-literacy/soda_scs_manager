@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   After a failed Drive SSO connection, the Manager waits a minute before it
   asks Nextcloud again, and the log entry of the failure names the user.
   Related: [#3642755](https://www.drupal.org/project/soda_scs_manager/issues/3642755).
+- A stored Drive app password is no longer deleted when Nextcloud is in
+  maintenance mode, times out or cannot be reached. Only a rejection by
+  Nextcloud (401, 403) removes it, so Drive works again on its own after a
+  Nextcloud upgrade.
+  Related: [#3642751](https://www.drupal.org/project/soda_scs_manager/issues/3642751).
 - A failed request to Portainer, Nextcloud, Keycloak, WebProtégé, the
   triplestore or the Docker API is logged as one line with method, address
   and status, plus a shortened response, instead of the whole request and

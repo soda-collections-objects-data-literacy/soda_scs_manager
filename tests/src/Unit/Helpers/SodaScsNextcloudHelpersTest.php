@@ -25,6 +25,7 @@ use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversMethod;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\MockObject\MockObject;
 
 /**
  * Tests SodaScsNextcloudHelpers.
@@ -37,6 +38,8 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversMethod(SodaScsNextcloudHelpers::class, 'canEnsureCredentials')]
 #[CoversMethod(SodaScsNextcloudHelpers::class, 'ensureAccountViaOcc')]
 #[CoversMethod(SodaScsNextcloudHelpers::class, 'ensureCredentials')]
+#[CoversMethod(SodaScsNextcloudHelpers::class, 'testStoredCredentials')]
+#[CoversMethod(SodaScsNextcloudHelpers::class, 'getValidatedStoredNextcloudCredentials')]
 #[Group('soda_scs_manager')]
 class SodaScsNextcloudHelpersTest extends UnitTestCase {
 
@@ -526,6 +529,169 @@ class SodaScsNextcloudHelpersTest extends UnitTestCase {
     $this->assertSame(5, $warnings[0]['context']['@uid']);
     $this->assertSame('HTTP 401', $warnings[0]['context']['@detail']);
     $this->assertArrayHasKey('soda_scs_manager:nextcloud_app_password_failed:5', $cached);
+  }
+
+  /**
+   * The Keycloak sub of the user whose stored app password is checked.
+   */
+  private const STORED_SUB = '4e25a3ff-b955-4731-9c56-9e67a858828d';
+
+  /**
+   * Nextcloud answers to the stored-credentials check and the expected state.
+   *
+   * @return array<string, array{0: array<string, mixed>, 1: string}>
+   *   makeRequest() answer and the CREDENTIALS_* state.
+   */
+  public static function storedCredentialsAnswerProvider(): array {
+    return [
+      '200 valid' => [
+        ['success' => TRUE, 'statusCode' => 200],
+        SodaScsNextcloudHelpers::CREDENTIALS_VALID,
+      ],
+      '401 invalid' => [
+        ['success' => FALSE, 'statusCode' => 401, 'error' => 'HTTP 401'],
+        SodaScsNextcloudHelpers::CREDENTIALS_INVALID,
+      ],
+      '403 invalid' => [
+        ['success' => FALSE, 'statusCode' => 403, 'error' => 'HTTP 403'],
+        SodaScsNextcloudHelpers::CREDENTIALS_INVALID,
+      ],
+      '503 maintenance unknown' => [
+        ['success' => FALSE, 'statusCode' => 503, 'error' => 'HTTP 503'],
+        SodaScsNextcloudHelpers::CREDENTIALS_UNKNOWN,
+      ],
+      '500 unknown' => [
+        ['success' => FALSE, 'statusCode' => 500, 'error' => 'HTTP 500'],
+        SodaScsNextcloudHelpers::CREDENTIALS_UNKNOWN,
+      ],
+      'timeout unknown' => [
+        ['success' => FALSE, 'statusCode' => 0, 'error' => 'cURL error 28'],
+        SodaScsNextcloudHelpers::CREDENTIALS_UNKNOWN,
+      ],
+      'no status code unknown' => [
+        ['success' => FALSE, 'error' => 'Connection refused'],
+        SodaScsNextcloudHelpers::CREDENTIALS_UNKNOWN,
+      ],
+    ];
+  }
+
+  /**
+   * Only 401 and 403 make a stored app password invalid.
+   *
+   * Issue 3642751: a 503 during maintenance, a timeout or a connection error
+   * was taken for a revoked password.
+   */
+  #[DataProvider('storedCredentialsAnswerProvider')]
+  public function testStoredCredentialsMapsStatusCodeToThreeStates(array $answer, string $expected): void {
+    $nextcloudActions = $this->createMock(SodaScsNextcloudServiceActions::class);
+    $nextcloudActions->expects($this->once())->method('buildGetRequest')
+      ->with(['appName' => 'test', 'username' => 'keycloak-user', 'password' => 'app-pw'])
+      ->willReturn([
+        'success' => TRUE,
+        'method' => 'GET',
+        'route' => 'https://drive.example.invalid/ocs/v1.php/cloud/user?format=json',
+      ]);
+    $nextcloudActions->expects($this->once())->method('makeRequest')
+      ->with($this->callback(static fn (array $request): bool => $request['timeout'] === 10 && $request['method'] === 'GET'))
+      ->willReturn($answer);
+
+    $helper = $this->createHelper(nextcloudActions: $nextcloudActions);
+
+    $this->assertSame($expected, $helper->testStoredCredentials('keycloak-user', 'app-pw'));
+  }
+
+  /**
+   * A stored app password is kept when Nextcloud is in maintenance (503).
+   *
+   * Issue 3642751: the password was cleared and the user could not connect
+   * after the upgrade.
+   */
+  public function testValidatedCredentialsKeepsPasswordWhenNextcloudAnswers503(): void {
+    $credentialsStore = $this->storedCredentialsStore();
+    $credentialsStore->expects($this->never())->method('clearAppPassword');
+    $credentialsStore->expects($this->never())->method('clearMountStatus');
+    $keycloakHelpers = $this->storedCredentialsKeycloak();
+    $keycloakHelpers->expects($this->never())->method('removeKeycloakUserAttributes');
+
+    $helper = $this->createHelper(
+      nextcloudActions: $this->storedCredentialsCheck(['success' => FALSE, 'statusCode' => 503, 'error' => 'HTTP 503']),
+      projectHelpers: $this->createProjectHelpers(self::STORED_SUB),
+      keycloakHelpers: $keycloakHelpers,
+      credentialsStore: $credentialsStore,
+    );
+
+    $this->assertSame(
+      ['username' => 'keycloak-' . self::STORED_SUB, 'appPassword' => 'app-pw'],
+      $helper->getValidatedStoredNextcloudCredentials($this->createMock(UserInterface::class)),
+    );
+  }
+
+  /**
+   * A stored app password is kept when Nextcloud cannot be reached.
+   */
+  public function testValidatedCredentialsKeepsPasswordOnConnectionError(): void {
+    $credentialsStore = $this->storedCredentialsStore();
+    $credentialsStore->expects($this->never())->method('clearAppPassword');
+
+    $helper = $this->createHelper(
+      nextcloudActions: $this->storedCredentialsCheck([
+        'success' => FALSE,
+        'statusCode' => 0,
+        'error' => 'cURL error 28',
+      ]),
+      projectHelpers: $this->createProjectHelpers(self::STORED_SUB),
+      keycloakHelpers: $this->storedCredentialsKeycloak(),
+      credentialsStore: $credentialsStore,
+    );
+
+    $this->assertNotNull($helper->getValidatedStoredNextcloudCredentials($this->createMock(UserInterface::class)));
+  }
+
+  /**
+   * A stored app password that Nextcloud rejects with 401 is cleared.
+   */
+  public function testValidatedCredentialsClearsPasswordWhenNextcloudAnswers401(): void {
+    $credentialsStore = $this->storedCredentialsStore();
+    $credentialsStore->expects($this->once())->method('clearAppPassword');
+    $credentialsStore->expects($this->once())->method('clearMountStatus');
+
+    $helper = $this->createHelper(
+      nextcloudActions: $this->storedCredentialsCheck(['success' => FALSE, 'statusCode' => 401, 'error' => 'HTTP 401']),
+      projectHelpers: $this->createProjectHelpers(self::STORED_SUB),
+      keycloakHelpers: $this->storedCredentialsKeycloak(),
+      credentialsStore: $credentialsStore,
+    );
+
+    $this->assertNull($helper->getValidatedStoredNextcloudCredentials($this->createMock(UserInterface::class)));
+  }
+
+  /**
+   * Nextcloud actions whose stored-credentials check answers as given.
+   */
+  private function storedCredentialsCheck(array $answer): SodaScsNextcloudServiceActions {
+    $nextcloudActions = $this->createMock(SodaScsNextcloudServiceActions::class);
+    $nextcloudActions->method('buildGetRequest')->willReturn(['success' => TRUE, 'method' => 'GET']);
+    $nextcloudActions->expects($this->once())->method('makeRequest')->willReturn($answer);
+    return $nextcloudActions;
+  }
+
+  /**
+   * A credentials store that holds an app password.
+   */
+  private function storedCredentialsStore(): NextcloudMountCredentialsStore&MockObject {
+    $credentialsStore = $this->createMock(NextcloudMountCredentialsStore::class);
+    $credentialsStore->method('getAppPassword')->willReturn('app-pw');
+    return $credentialsStore;
+  }
+
+  /**
+   * Keycloak helpers that return the stored Nextcloud login name.
+   */
+  private function storedCredentialsKeycloak(): SodaScsKeycloakHelpers&MockObject {
+    $keycloakHelpers = $this->createMock(SodaScsKeycloakHelpers::class);
+    $keycloakHelpers->method('getKeycloakUserAttributes')->with(self::STORED_SUB)
+      ->willReturn(['nextcloud_login_name' => ['keycloak-' . self::STORED_SUB]]);
+    return $keycloakHelpers;
   }
 
   /**
