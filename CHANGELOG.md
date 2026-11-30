@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Files section of a project page connects Drive again: it checks the
+  connection, shows the result and "Connect Drive" starts the connection.
+  Since 3.1.0 it stayed on "Checking connection…" and showed a "Nextcloud
+  connection" box whose buttons did nothing. When the check finds a
+  connection, the page reloads once and shows the project folder activity.
+  After a failed Drive SSO connection, the Manager waits a minute before it
+  asks Nextcloud again, and the log entry of the failure names the user.
+  Related: [#3642755](https://www.drupal.org/project/soda_scs_manager/issues/3642755).
+
 ## [4.9.0] - 2026-11-27
 
 ### Added

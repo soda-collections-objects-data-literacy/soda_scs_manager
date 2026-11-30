@@ -21,6 +21,7 @@
   const POPUP_HEIGHT = 700;
 
   const TOKEN_URL = '/session/token';
+  const RELOAD_GUARD_KEY = 'scsNextcloudConnectReloaded';
   let csrfTokenCache = null;
 
   function useBearerToken() {
@@ -238,6 +239,31 @@
     }
   }
 
+  /**
+   * Reloads a block the server rendered as "not connected" once the status
+   * check finds a connection, so the page shows what needs the credentials.
+   *
+   * The guard in sessionStorage stops a reload loop when the server keeps
+   * rendering the block although the status check succeeds.
+   *
+   * @return {boolean} TRUE when the page reloads.
+   */
+  function reloadOnceAfterConnect(container) {
+    if (container.dataset.reloadOnConnect !== '1') return false;
+    const guard = `${RELOAD_GUARD_KEY}:${window.location.pathname}`;
+    try {
+      if (window.sessionStorage.getItem(guard)) {
+        window.sessionStorage.removeItem(guard);
+        return false;
+      }
+      window.sessionStorage.setItem(guard, '1');
+    } catch (_) {
+      return false;
+    }
+    window.location.reload();
+    return true;
+  }
+
   function setConnectButtonsVisible(container, visible) {
     getConnectButtons(container).forEach((btn) => {
       btn.hidden = !visible;
@@ -267,6 +293,7 @@
       const message = getStatusMessage(data);
       const statusTitle = getStatusTitle(data);
       if (data.connected) {
+        if (!isVerifying && reloadOnceAfterConnect(container)) return;
         statusEl.textContent = message;
         statusEl.dataset.status = 'connected';
         statusEl.dataset.method = data.method || '';

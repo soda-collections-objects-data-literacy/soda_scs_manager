@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\soda_scs_manager\Helpers;
 
+use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Session\AccountProxyInterface;
@@ -32,6 +33,15 @@ class SodaScsNextcloudHelpers {
    * Default Docker container for occ app-password provisioning.
    */
   public const DEFAULT_OCC_CONTAINER = 'nextcloud--nextcloud--app';
+
+  /**
+   * Seconds in which a failed SSO app password creation is not retried.
+   *
+   * A project page asks for credentials while rendering and again from the
+   * connection status script; without the pause every page view of a user
+   * whose SSO fails would hit Nextcloud (and the occ fallback) several times.
+   */
+  public const APP_PASSWORD_RETRY_PAUSE_SECONDS = 60;
 
   /**
    * Keycloak attribute for stored Nextcloud username (profile scope).
@@ -76,6 +86,8 @@ class SodaScsNextcloudHelpers {
    *   Docker exec helper for occ fallbacks on SSO-only accounts.
    * @param \Drupal\soda_scs_manager\Service\NextcloudMountCredentialsStore $credentialsStore
    *   Encrypted Drupal store for Nextcloud app passwords.
+   * @param \Drupal\Core\Cache\CacheBackendInterface $cache
+   *   Remembers a failed app password creation for a short pause.
    */
   public function __construct(
     #[Autowire(service: 'soda_scs_manager.nextcloud_service.actions')]
@@ -97,6 +109,8 @@ class SodaScsNextcloudHelpers {
     protected SodaScsContainerHelpers $containerHelpers,
     #[Autowire(service: 'soda_scs_manager.nextcloud_mount.credentials')]
     protected NextcloudMountCredentialsStore $credentialsStore,
+    #[Autowire(service: 'cache.default')]
+    protected CacheBackendInterface $cache,
   ) {}
 
   /**
@@ -128,8 +142,8 @@ class SodaScsNextcloudHelpers {
    */
   protected function logNextcloudSsoFailure(string $operation, string $detail): void {
     $this->loggerFactory->get('soda_scs_manager')->warning(
-      'Nextcloud SSO @operation failed: @detail',
-      ['@operation' => $operation, '@detail' => $detail],
+      'Nextcloud SSO @operation failed (current user @uid): @detail',
+      ['@operation' => $operation, '@uid' => $this->currentUser->id(), '@detail' => $detail],
     );
   }
 
@@ -684,10 +698,19 @@ class SodaScsNextcloudHelpers {
       return NULL;
     }
 
+    $retryPauseCid = 'soda_scs_manager:nextcloud_app_password_failed:' . $owner->id();
+    if ($this->cache->get($retryPauseCid)) {
+      return NULL;
+    }
+
     try {
       $credentials = $this->createAppPassword($appName, $owner);
     }
     catch (\Exception $e) {
+      // createAppPassword() logs the cause before each throw it can reach
+      // from here (logNextcloudSsoFailure()); the message is the user-facing
+      // text, so it is not logged again.
+      $this->cache->set($retryPauseCid, TRUE, time() + self::APP_PASSWORD_RETRY_PAUSE_SECONDS);
       return NULL;
     }
 

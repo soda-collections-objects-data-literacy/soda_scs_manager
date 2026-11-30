@@ -25,23 +25,13 @@
   </div>
 
 	{% if status == 'needs_connect' %}
-		<div class="project__files__feed--needs-connect" data-reload-on-connect="1">
+		{# The scs-manager--nextcloud-connect-* classes are the hooks of js/nextcloudConnect.js. #}
+		<div class="project__files__feed--needs-connect scs-manager--nextcloud-connect-wrapper scs-manager--nextcloud-connect-inline" data-reload-on-connect="1">
 			<p class="text--notification">{{ 'Connect your Drive account to see recent activity in this project folder.'|t }}</p>
-			<button type="button" class="project__files__connect">
+			<button type="button" class="project__files__connect scs-manager--nextcloud-connect-btn">
 				{{ 'Connect Drive'|t }}
 			</button>
-			<p data-status="unknown">{{ 'Checking connection…'|t }}</p>
-			<div class="project__files__feed__connect-modal" aria-hidden="true" role="dialog" aria-labelledby="project-files-connect-title">
-					<h3 class="h5">{{ 'Nextcloud connection'|t }}</h3>
-					<div class="project__files__feed__connect-modal__actions">
-						<button type="button" class="project__files__connect">
-							{{ 'Connect'|t }}
-						</button>
-						<button type="button" class="project__files__connect">
-							{{ 'Close'|t }}
-						</button>
-					</div>
-			</div>
+			<p class="scs-manager--nextcloud-connect-status-inline" data-status="unknown">{{ 'Checking connection…'|t }}</p>
 		</div>
 
 
