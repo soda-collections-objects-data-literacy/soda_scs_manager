@@ -17,11 +17,14 @@ use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\RequestException;
 use Psr\Log\LogLevel;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Drupal\soda_scs_manager\Traits\RequestFailureLoggingTrait;
 
 /**
  * HTTP client for the WebProtégé REST API (/data/*).
  */
 class SodaScsWebprotegeServiceActions implements SodaScsServiceRequestInterface {
+
+  use RequestFailureLoggingTrait;
 
   use StringTranslationTrait;
 
@@ -350,7 +353,7 @@ class SodaScsWebprotegeServiceActions implements SodaScsServiceRequestInterface 
           $this->loggerFactory->get('soda_scs_manager'),
           $e,
           'WebProtégé request failed: @message',
-          ['@message' => $e->getMessage()],
+          ['@message' => $this->describeFailedRequest($e)],
           LogLevel::ERROR,
         );
       }
@@ -358,7 +361,7 @@ class SodaScsWebprotegeServiceActions implements SodaScsServiceRequestInterface 
         'data' => [
           'webprotegeResponse' => $e->getResponse(),
         ],
-        'error' => $e->getMessage(),
+        'error' => $this->describeFailedRequest($e),
         'message' => 'WebProtégé request failed.',
         'statusCode' => $statusCode,
         'success' => FALSE,
@@ -369,12 +372,12 @@ class SodaScsWebprotegeServiceActions implements SodaScsServiceRequestInterface 
         $this->loggerFactory->get('soda_scs_manager'),
         $e,
         'WebProtégé request failed: @message',
-        ['@message' => $e->getMessage()],
+        ['@message' => $this->describeFailedRequest($e)],
         LogLevel::ERROR,
       );
       return [
         'data' => [],
-        'error' => $e->getMessage(),
+        'error' => $this->describeFailedRequest($e),
         'message' => 'WebProtégé request failed.',
         'statusCode' => 0,
         'success' => FALSE,

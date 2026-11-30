@@ -19,9 +19,9 @@ use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Template\TwigEnvironment;
 use Drupal\soda_scs_manager\Helpers\SodaScsServiceHelpers;
 use Drupal\soda_scs_manager\ServiceActions\SodaScsServiceActionsInterface;
+use Drupal\soda_scs_manager\Traits\RequestFailureLoggingTrait;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\RequestException;
-use GuzzleHttp\Psr7\Message;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
@@ -30,6 +30,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 class SodaScsPortainerServiceActions implements SodaScsServiceRequestInterface {
 
   use DependencySerializationTrait;
+  use RequestFailureLoggingTrait;
   use StringTranslationTrait;
 
   /**
@@ -217,23 +218,13 @@ class SodaScsPortainerServiceActions implements SodaScsServiceRequestInterface {
     }
     catch (RequestException $e) {
       if (!$isHealthCheck) {
-        $logger = $this->loggerFactory->get('soda_scs_manager');
-        $requestDump = Message::toString($e->getRequest());
-        $responseDump = $e->hasResponse() ? Message::toString($e->getResponse()) : '';
-        $logger->error('Portainer request failed: @message', ['@message' => $e->getMessage()]);
-        $logger->debug('Failed Portainer request: %request', ['%request' => $requestDump]);
-        if ($responseDump !== '') {
-          $logger->debug('Failed Portainer response: %response', ['%response' => $responseDump]);
-        }
+        // Headers (X-API-Key) and the request body (stack environment with
+        // passwords) stay out of the log.
+        $this->loggerFactory->get('soda_scs_manager')
+          ->error('Portainer request failed: @message', ['@message' => $this->describeFailedRequest($e)]);
       }
 
-      $detailedError = $e->getMessage();
-      if ($e->hasResponse()) {
-        $responseBody = (string) $e->getResponse()->getBody();
-        if ($responseBody !== '') {
-          $detailedError .= ' | body: ' . $responseBody;
-        }
-      }
+      $detailedError = $this->describeFailedRequest($e);
 
       $statusCode = $e->hasResponse()
         ? $e->getResponse()->getStatusCode()
@@ -253,7 +244,7 @@ class SodaScsPortainerServiceActions implements SodaScsServiceRequestInterface {
       if (!$isHealthCheck) {
         $this->loggerFactory
           ->get('soda_scs_manager')
-          ->error('Unexpected Portainer request failure: @message', ['@message' => $e->getMessage()]);
+          ->error('Unexpected Portainer request failure: @message', ['@message' => $this->describeFailedRequest($e)]);
       }
 
       return [
@@ -263,7 +254,7 @@ class SodaScsPortainerServiceActions implements SodaScsServiceRequestInterface {
         ],
         'statusCode' => $e->getCode(),
         'success' => FALSE,
-        'error' => $e->getMessage(),
+        'error' => $this->describeFailedRequest($e),
       ];
     }
   }

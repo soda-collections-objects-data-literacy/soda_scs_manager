@@ -18,11 +18,14 @@ use GuzzleHttp\Exception\ServerException;
 use Drupal\soda_scs_manager\Helpers\SodaScsServiceHelpers;
 use Drupal\Core\Utility\Error;
 use Psr\Log\LogLevel;
+use Drupal\soda_scs_manager\Traits\RequestFailureLoggingTrait;
 
 /**
  * Handles the communication with the SCS user manager daemon.
  */
 class SodaScsOpenGdbServiceActions implements SodaScsOpenGdbRequestInterface {
+
+  use RequestFailureLoggingTrait;
 
   use StringTranslationTrait;
 
@@ -392,7 +395,7 @@ class SodaScsOpenGdbServiceActions implements SodaScsOpenGdbRequestInterface {
       $requestType = (string) ($request['type'] ?? 'OpenGDB');
       if ($requestType === 'repository' && $e->getCode() === 404) {
         $this->messenger->addError($this->t("OpenGDB request for @type failed. See logs for more details.", ['@type' => $requestType]));
-        Error::logException($this->loggerFactory->get('soda_scs_manager'), $e, 'OpenGDB request failed: @message', ['@message' => $e->getMessage()], LogLevel::ERROR);
+        Error::logException($this->loggerFactory->get('soda_scs_manager'), $e, 'OpenGDB request failed: @message', ['@message' => $this->describeFailedRequest($e)], LogLevel::ERROR);
         return [
           'message' => 'Request failed, is the triplestore running?',
           'data' => [
@@ -414,16 +417,16 @@ class SodaScsOpenGdbServiceActions implements SodaScsOpenGdbRequestInterface {
             'openGdbResponse' => $e,
           ],
           'success' => FALSE,
-          'error' => $e->getMessage(),
+          'error' => $this->describeFailedRequest($e),
         ];
       }
       $this->messenger->addError($this->t("OpenGDB request for @type failed. See logs for more details.", ['@type' => $requestType]));
-      Error::logException($this->loggerFactory->get('soda_scs_manager'), $e, 'OpenGDB request failed: @message', ['@message' => $e->getMessage()], LogLevel::ERROR);
+      Error::logException($this->loggerFactory->get('soda_scs_manager'), $e, 'OpenGDB request failed: @message', ['@message' => $this->describeFailedRequest($e)], LogLevel::ERROR);
       return [
         'data' => [
           'openGdbResponse' => $e,
         ],
-        'error' => $e->getMessage(),
+        'error' => $this->describeFailedRequest($e),
         'message' => 'Request failed with code @code' . $e->getCode(),
         'statusCode' => $e->getCode(),
         'success' => FALSE,
@@ -432,12 +435,12 @@ class SodaScsOpenGdbServiceActions implements SodaScsOpenGdbRequestInterface {
     catch (ServerException $e) {
       $requestType = (string) ($request['type'] ?? 'OpenGDB');
       $this->messenger->addError($this->t("OpenGDB request for @type failed. See logs for more details.", ['@type' => $requestType]));
-      Error::logException($this->loggerFactory->get('soda_scs_manager'), $e, 'OpenGDB request failed: @message', ['@message' => $e->getMessage()], LogLevel::ERROR);
+      Error::logException($this->loggerFactory->get('soda_scs_manager'), $e, 'OpenGDB request failed: @message', ['@message' => $this->describeFailedRequest($e)], LogLevel::ERROR);
       return [
         'data' => [
           'openGdbResponse' => $e,
         ],
-        'error' => $e->getMessage(),
+        'error' => $this->describeFailedRequest($e),
         'message' => 'Request failed with code @code' . $e->getCode(),
         'statusCode' => $e->getCode(),
         'success' => FALSE,

@@ -17,11 +17,14 @@ use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\ClientException;
 use Drupal\Core\Utility\Error;
 use Psr\Log\LogLevel;
+use Drupal\soda_scs_manager\Traits\RequestFailureLoggingTrait;
 
 /**
  * Handles the communication with the SCS user manager daemon.
  */
 class SodaScsDockerRegistryServiceActions implements SodaScsServiceRequestInterface {
+
+  use RequestFailureLoggingTrait;
 
   use DependencySerializationTrait;
   use StringTranslationTrait;
@@ -107,7 +110,7 @@ class SodaScsDockerRegistryServiceActions implements SodaScsServiceRequestInterf
         $this->loggerFactory->get('soda_scs_manager'),
         $e,
         'Portainer request failed: @message',
-        ['@message' => $e->getMessage()],
+        ['@message' => $this->describeFailedRequest($e)],
         LogLevel::ERROR
       );
     }
@@ -118,7 +121,7 @@ class SodaScsDockerRegistryServiceActions implements SodaScsServiceRequestInterf
         'dockerRegistryResponse' => $e,
       ],
       'success' => FALSE,
-      'error' => $e->getMessage(),
+      'error' => $this->describeFailedRequest($e),
     ];
   }
 

@@ -146,24 +146,23 @@ class SodaScsNextcloudGroupHelpersTest extends UnitTestCase {
   }
 
   /**
-   * The request dump of a failed call is logged without the admin login.
+   * A failed call is logged with method and URL, without the admin login.
    */
   public function testDeleteGroupFailureLogsRequestWithoutAuthorization(): void {
     $this->mockHandler->append(new Response(401, [], 'Unauthorized'));
-    $requestDumps = [];
-    $this->logger->method('debug')->willReturnCallback(
-      static function (string $message, array $context) use (&$requestDumps): void {
-        if (isset($context['%request'])) {
-          $requestDumps[] = $context['%request'];
-        }
-      },
-    );
+    $logged = [];
+    $collect = static function (string $message, array $context = []) use (&$logged): void {
+      $logged[] = strtr($message, array_map('strval', array_filter($context, 'is_scalar')));
+    };
+    $this->logger->method('error')->willReturnCallback($collect);
+    $this->logger->method('debug')->willReturnCallback($collect);
 
     $this->assertFalse($this->helpers()->deleteGroup('10119'));
-    $this->assertCount(1, $requestDumps);
-    $this->assertStringContainsString('DELETE', $requestDumps[0]);
-    $this->assertStringNotContainsStringIgnoringCase('authorization', $requestDumps[0]);
-    $this->assertStringNotContainsString(base64_encode('ncadmin:test-password'), $requestDumps[0]);
+    $failure = implode("\n", $logged);
+    $this->assertStringContainsString('DELETE', $failure);
+    $this->assertStringContainsString('401', $failure);
+    $this->assertStringNotContainsStringIgnoringCase('authorization', $failure);
+    $this->assertStringNotContainsString(base64_encode('ncadmin:test-password'), $failure);
   }
 
   /**

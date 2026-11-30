@@ -11,9 +11,9 @@ use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslationInterface;
 use Drupal\soda_scs_manager\Helpers\SodaScsServiceHelpers;
+use Drupal\soda_scs_manager\Traits\RequestFailureLoggingTrait;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\RequestException;
-use GuzzleHttp\Psr7\Message;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -35,6 +35,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 class SodaScsNextcloudServiceActions implements SodaScsServiceRequestInterface {
 
+  use RequestFailureLoggingTrait;
   use StringTranslationTrait;
 
   /**
@@ -146,23 +147,11 @@ class SodaScsNextcloudServiceActions implements SodaScsServiceRequestInterface {
       ];
     }
     catch (RequestException $e) {
-      $logger = $this->loggerFactory->get('soda_scs_manager');
-      // The header carries the admin login or the user's token.
-      $requestDump = Message::toString($e->getRequest()->withoutHeader('Authorization'));
-      $responseDump = $e->hasResponse() ? Message::toString($e->getResponse()) : '';
-      $logger->error('Nextcloud request failed: @message', ['@message' => $e->getMessage()]);
-      $logger->debug('Failed Nextcloud request: %request', ['%request' => $requestDump]);
-      if ($responseDump !== '') {
-        $logger->debug('Failed Nextcloud response: %response', ['%response' => $responseDump]);
-      }
-
-      $detailedError = $e->getMessage();
-      if ($e->hasResponse()) {
-        $responseBody = (string) $e->getResponse()->getBody();
-        if ($responseBody !== '') {
-          $detailedError .= ' | body: ' . $responseBody;
-        }
-      }
+      // Headers (admin login, user token) and the request body (passwords)
+      // stay out of the log.
+      $detailedError = $this->describeFailedRequest($e);
+      $this->loggerFactory->get('soda_scs_manager')
+        ->error('Nextcloud request failed: @message', ['@message' => $detailedError]);
 
       return [
         'message' => $this->t('Request failed with code @code', ['@code' => $e->getCode()]),
@@ -174,14 +163,14 @@ class SodaScsNextcloudServiceActions implements SodaScsServiceRequestInterface {
     }
     catch (\Exception $e) {
       $this->loggerFactory->get('soda_scs_manager')
-        ->error('Unexpected Nextcloud request failure: @message', ['@message' => $e->getMessage()]);
+        ->error('Unexpected Nextcloud request failure: @message', ['@message' => $this->describeFailedRequest($e)]);
 
       return [
         'message' => $this->t('Request failed with code @code', ['@code' => $e->getCode()]),
         'data' => ['nextcloudResponse' => $e],
         'statusCode' => $e->getCode(),
         'success' => FALSE,
-        'error' => $e->getMessage(),
+        'error' => $this->describeFailedRequest($e),
       ];
     }
   }

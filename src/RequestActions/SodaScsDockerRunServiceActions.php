@@ -21,6 +21,7 @@ use Drupal\soda_scs_manager\ServiceActions\SodaScsServiceActionsInterface;
 use Drupal\soda_scs_manager\Helpers\SodaScsServiceHelpers;
 use GuzzleHttp\ClientInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Drupal\soda_scs_manager\Traits\RequestFailureLoggingTrait;
 
 /**
  * Handles Docker container run operations via Portainer API.
@@ -29,6 +30,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * related requests maybe?
  */
 class SodaScsDockerRunServiceActions implements SodaScsRunRequestInterface {
+
+  use RequestFailureLoggingTrait;
 
   use DependencySerializationTrait;
   use StringTranslationTrait;
@@ -210,7 +213,7 @@ class SodaScsDockerRunServiceActions implements SodaScsRunRequestInterface {
           'portainerResponse' => $e,
         ],
         'success' => FALSE,
-        'error' => $e->getMessage(),
+        'error' => $this->describeFailedRequest($e),
         'statusCode' => $statusCode,
       ];
     }

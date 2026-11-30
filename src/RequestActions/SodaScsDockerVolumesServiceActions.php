@@ -22,11 +22,14 @@ use Drupal\soda_scs_manager\ServiceActions\SodaScsServiceActionsInterface;
 use Drupal\soda_scs_manager\Helpers\SodaScsServiceHelpers;
 use GuzzleHttp\ClientInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Drupal\soda_scs_manager\Traits\RequestFailureLoggingTrait;
 
 /**
  * Handles the communication with the SCS user manager daemon.
  */
 class SodaScsDockerVolumesServiceActions implements SodaScsServiceRequestInterface {
+
+  use RequestFailureLoggingTrait;
 
   use DependencySerializationTrait;
   use StringTranslationTrait;
@@ -198,7 +201,7 @@ class SodaScsDockerVolumesServiceActions implements SodaScsServiceRequestInterfa
           'portainerResponse' => $e,
         ],
         'success' => FALSE,
-        'error' => $e->getMessage(),
+        'error' => $this->describeFailedRequest($e),
         'statusCode' => $e->getCode(),
       ];
     }

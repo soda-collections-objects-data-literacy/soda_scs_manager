@@ -22,6 +22,7 @@ use Drupal\soda_scs_manager\Exception\SodaScsRequestException;
 use Drupal\soda_scs_manager\Helpers\SodaScsServiceHelpers;
 use Drupal\Core\Utility\Error;
 use Psr\Log\LogLevel;
+use Drupal\soda_scs_manager\Traits\RequestFailureLoggingTrait;
 
 /**
  * Class SodaScsKeycloakServiceClientActions.
@@ -29,6 +30,8 @@ use Psr\Log\LogLevel;
  * Implements actions for Keycloak service requests.
  */
 class SodaScsKeycloakServiceClientActions implements SodaScsServiceRequestInterface {
+
+  use RequestFailureLoggingTrait;
 
   use StringTranslationTrait;
 
@@ -546,7 +549,7 @@ class SodaScsKeycloakServiceClientActions implements SodaScsServiceRequestInterf
         $this->loggerFactory->get('soda_scs_manager'),
         $e,
         'Keycloak request failed: @message',
-        ['@message' => $e->getMessage()],
+        ['@message' => $this->describeFailedRequest($e)],
         LogLevel::ERROR
       );
 
@@ -557,7 +560,7 @@ class SodaScsKeycloakServiceClientActions implements SodaScsServiceRequestInterf
         ],
         'statusCode' => $e->getCode(),
         'success' => FALSE,
-        'error' => $e->getMessage(),
+        'error' => $this->describeFailedRequest($e),
       ];
     }
   }

@@ -17,6 +17,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Drupal\soda_scs_manager\Helpers\SodaScsServiceHelpers;
 use Drupal\Core\Utility\Error;
 use Psr\Log\LogLevel;
+use Drupal\soda_scs_manager\Traits\RequestFailureLoggingTrait;
 
 /**
  * Class SodaScsKeycloakServiceGroupActions.
@@ -26,6 +27,8 @@ use Psr\Log\LogLevel;
  * @todo Kill redundant param replacement etc.
  */
 class SodaScsKeycloakServiceGroupActions implements SodaScsServiceRequestInterface {
+
+  use RequestFailureLoggingTrait;
 
   use StringTranslationTrait;
 
@@ -560,7 +563,7 @@ class SodaScsKeycloakServiceGroupActions implements SodaScsServiceRequestInterfa
         $this->loggerFactory->get('soda_scs_manager'),
         $e,
         'Keycloak request failed: @message',
-        ['@message' => $e->getMessage()],
+        ['@message' => $this->describeFailedRequest($e)],
         LogLevel::ERROR
       );
 
@@ -571,7 +574,7 @@ class SodaScsKeycloakServiceGroupActions implements SodaScsServiceRequestInterfa
         ],
         'statusCode' => $e->getCode(),
         'success' => FALSE,
-        'error' => $e->getMessage(),
+        'error' => $this->describeFailedRequest($e),
       ];
     }
   }

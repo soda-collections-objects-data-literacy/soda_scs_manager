@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   After a failed Drive SSO connection, the Manager waits a minute before it
   asks Nextcloud again, and the log entry of the failure names the user.
   Related: [#3642755](https://www.drupal.org/project/soda_scs_manager/issues/3642755).
+- A failed request to Portainer, Nextcloud, Keycloak, WebProtégé, the
+  triplestore or the Docker API is logged as one line with method, address
+  and status, plus a shortened response, instead of the whole request and
+  response at debug level.
 
 ## [4.9.0] - 2026-11-27
 

@@ -21,6 +21,7 @@ use Drupal\soda_scs_manager\Helpers\SodaScsServiceHelpers;
 use Drupal\soda_scs_manager\ServiceActions\SodaScsServiceActionsInterface;
 use GuzzleHttp\ClientInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Drupal\soda_scs_manager\Traits\RequestFailureLoggingTrait;
 
 /**
  * Handles the communication with the Docker exec service API.
@@ -31,6 +32,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * @see https://docs.portainer.io/api/endpoints/docker/exec
  */
 class SodaScsDockerExecServiceActions implements SodaScsExecRequestInterface {
+
+  use RequestFailureLoggingTrait;
 
   use DependencySerializationTrait;
   use StringTranslationTrait;
@@ -209,7 +212,7 @@ class SodaScsDockerExecServiceActions implements SodaScsExecRequestInterface {
           'portainerResponse' => $e,
         ],
         'success' => FALSE,
-        'error' => $e->getMessage(),
+        'error' => $this->describeFailedRequest($e),
         'statusCode' => $e->getCode(),
       ];
     }
