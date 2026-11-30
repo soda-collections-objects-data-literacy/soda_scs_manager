@@ -13,6 +13,7 @@ use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\openid_connect\OpenIDConnectSessionInterface;
 use Drupal\soda_scs_manager\RequestActions\SodaScsNextcloudServiceActions;
 use Drupal\soda_scs_manager\Service\NextcloudMountCredentialsStore;
+use Drupal\soda_scs_manager\Service\SodaScsOidcAccessToken;
 use Drupal\soda_scs_manager\ValueObject\SodaScsResult;
 use Drupal\user\UserInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -99,6 +100,8 @@ class SodaScsNextcloudHelpers {
    *   Encrypted Drupal store for Nextcloud app passwords.
    * @param \Drupal\Core\Cache\CacheBackendInterface $cache
    *   Remembers a failed app password creation for a short pause.
+   * @param \Drupal\soda_scs_manager\Service\SodaScsOidcAccessToken $oidcAccessToken
+   *   The session's OIDC access token, refreshed when it expired.
    */
   public function __construct(
     #[Autowire(service: 'soda_scs_manager.nextcloud_service.actions')]
@@ -122,6 +125,8 @@ class SodaScsNextcloudHelpers {
     protected NextcloudMountCredentialsStore $credentialsStore,
     #[Autowire(service: 'cache.default')]
     protected CacheBackendInterface $cache,
+    #[Autowire(service: 'soda_scs_manager.oidc_access_token')]
+    protected SodaScsOidcAccessToken $oidcAccessToken,
   ) {}
 
   /**
@@ -131,6 +136,25 @@ class SodaScsNextcloudHelpers {
     return (string) $this->t(
       'Connecting Drive via SSO failed. Please try again. If the problem persists, contact your site administrator.'
     );
+  }
+
+  /**
+   * User-facing message when the SSO login of the session has expired.
+   */
+  public function getUserFacingLoginExpiredError(): string {
+    return (string) $this->t('Your login has expired. Please log in again.');
+  }
+
+  /**
+   * Whether Flow B fails only because the owner's login has expired.
+   *
+   * The session holds an access token that has expired and could not be
+   * refreshed: logging in again helps, connecting Drive does not.
+   */
+  public function isLoginExpired(UserInterface $owner): bool {
+    return $this->nextcloudServiceActions->getUseBearerToken()
+      && (int) $this->currentUser->id() === (int) $owner->id()
+      && $this->oidcAccessToken->hasExpiredLogin();
   }
 
   /**
@@ -639,9 +663,9 @@ class SodaScsNextcloudHelpers {
       throw new \Exception('User must be the current user.');
     }
 
-    $accessToken = $this->openIdConnectSession->retrieveAccessToken(FALSE);
+    $accessToken = $this->oidcAccessToken->current();
     if (empty($accessToken)) {
-      throw new \Exception('No OIDC access token found. Log in via Keycloak first.');
+      throw new \Exception('No valid OIDC access token found. Log in via Keycloak first.');
     }
 
     return $this->testNextcloudTokenWithToken($accessToken, $timeout);
@@ -830,7 +854,7 @@ class SodaScsNextcloudHelpers {
     if ((int) $this->currentUser->id() !== (int) $owner->id()) {
       return FALSE;
     }
-    return !empty($this->openIdConnectSession->retrieveAccessToken(FALSE));
+    return !empty($this->oidcAccessToken->current());
   }
 
   /**
@@ -857,9 +881,10 @@ class SodaScsNextcloudHelpers {
       throw new \Exception('Nextcloud app password can only be created when the component owner is the current user. The owner must create the component while logged in via OIDC.');
     }
 
-    $token = $this->openIdConnectSession->retrieveAccessToken(FALSE);
+    // An expired token would only earn a 401 from Nextcloud.
+    $token = $this->oidcAccessToken->current();
     if (empty($token)) {
-      throw new \Exception('No OIDC access token found. The component owner must be logged in via OpenID Connect (Keycloak) to create a Nextcloud app password.');
+      throw new \Exception('No valid OIDC access token found. The component owner must be logged in via OpenID Connect (Keycloak) to create a Nextcloud app password.');
     }
 
     $requestParams = [

@@ -5844,6 +5844,20 @@ msgstr "Ihr Nextcloud-Konto ist nicht verbunden. <a href=\":url\">Verbinden Sie 
 msgid "The Team Folder of project %project is not ready yet. Try again in a few minutes."
 msgstr "Der Team Folder des Projekts %project ist noch nicht bereit. Versuchen Sie es in ein paar Minuten erneut."
 
+#: js/nextcloudConnect.js
+#: src/Controller/SodaScsNextcloudConnectController.php
+#: src/Helpers/SodaScsNextcloudHelpers.php
+msgid "Your login has expired. Please log in again."
+msgstr "Ihre Anmeldung ist abgelaufen. Bitte melden Sie sich erneut an."
+
+#: js/nextcloudConnect.js
+msgid "Log in again"
+msgstr "Erneut anmelden"
+
+#: src/ComponentActions/SodaScsWisskiComponentActions.php
+msgid "Your login has expired. Please <a href=\":url\">log in again</a> and create the WissKI once more."
+msgstr "Ihre Anmeldung ist abgelaufen. Bitte <a href=\":url\">melden Sie sich erneut an</a> und legen Sie das WissKI noch einmal an."
+
 #: src/ComponentActions/SodaScsWisskiComponentActions.php
 msgid "The WissKI instance could not be prepared."
 msgstr "Die WissKI-Instanz konnte nicht vorbereitet werden."

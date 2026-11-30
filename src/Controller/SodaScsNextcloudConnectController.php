@@ -235,6 +235,15 @@ class SodaScsNextcloudConnectController extends ControllerBase {
         ], 200);
       }
 
+      if ($this->nextcloudHelpers->isLoginExpired($user)) {
+        return new JsonResponse([
+          'connected' => FALSE,
+          'method' => NULL,
+          'bearer_error' => $this->nextcloudHelpers->getUserFacingLoginExpiredError(),
+          'login_expired' => TRUE,
+        ], 200);
+      }
+
       try {
         $this->nextcloudHelpers->testNextcloudToken($user);
         $this->getLogger('soda_scs_manager')->warning(

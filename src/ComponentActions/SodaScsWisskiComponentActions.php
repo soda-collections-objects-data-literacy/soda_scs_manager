@@ -1305,6 +1305,22 @@ class SodaScsWisskiComponentActions implements SodaScsComponentActionsInterface 
           $nextcloudCredentials = $this->sodaScsNextcloudHelpers
             ->ensureCredentials($owner, $machineName);
         }
+        if (!$nextcloudCredentials && $this->sodaScsNextcloudHelpers->isLoginExpired($owner)) {
+          $loginOptions = [];
+          $projects = $component->get('partOfProjects')->referencedEntities();
+          if ($projects !== []) {
+            $loginOptions['query']['destination'] = reset($projects)->toUrl()->toString();
+          }
+          // The translated text is the separate user message; the exception
+          // message stays English for the log.
+          // phpcs:ignore DrupalPractice.General.ExceptionT.ExceptionT
+          throw new SodaScsUserFacingException(
+            sprintf('OIDC login of user %s has expired and could not be refreshed.', $owner->id()),
+            $this->t('Your login has expired. Please <a href=":url">log in again</a> and create the WissKI once more.', [
+              ':url' => Url::fromRoute('openid_connect.login', [], $loginOptions)->toString(),
+            ]),
+          );
+        }
         if (!$nextcloudCredentials) {
           $connectUrl = Url::fromRoute('openid_connect.accounts_controller_index', [
             'user' => $owner->id(),

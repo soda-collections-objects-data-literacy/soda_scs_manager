@@ -199,6 +199,9 @@
   }
 
   function getDisconnectedMessage(data) {
+    if (data.login_expired) {
+      return Drupal.t('Your login has expired. Please log in again.');
+    }
     if (useBearerToken() && data.bearer_error) {
       return getSsoFailureMessage();
     }
@@ -227,6 +230,28 @@
       return getSsoFailureMessage();
     }
     return '';
+  }
+
+  /**
+   * Shows or removes a "Log in again" link after the status line.
+   *
+   * The SSO token of the session has expired and could not be renewed:
+   * logging in again helps, connecting Drive does not.
+   */
+  function toggleLoginLink(statusEl, show) {
+    const existing = statusEl.parentElement?.querySelector('.scs-manager--nextcloud-connect-login');
+    if (!show) {
+      existing?.remove();
+      return;
+    }
+    if (existing) return;
+    const link = document.createElement('a');
+    link.className = 'scs-manager--nextcloud-connect-login';
+    link.href = `${Drupal.url('user/login/openid_connect')}?destination=${encodeURIComponent(
+      window.location.pathname + window.location.search,
+    )}`;
+    link.textContent = Drupal.t('Log in again');
+    statusEl.insertAdjacentElement('afterend', link);
   }
 
   function updateStatusCheckResult(fieldset, message, status = '', title = '', method = '') {
@@ -294,6 +319,7 @@
       const statusTitle = getStatusTitle(data);
       if (data.connected) {
         if (!isVerifying && reloadOnceAfterConnect(container)) return;
+        toggleLoginLink(statusEl, false);
         statusEl.textContent = message;
         statusEl.dataset.status = 'connected';
         statusEl.dataset.method = data.method || '';
@@ -302,12 +328,17 @@
         setConnectButtonsVisible(container, false);
         if (fallbackHint) fallbackHint.hidden = true;
       } else {
+        const loginExpired = Boolean(data.login_expired);
         statusEl.textContent = message;
-        statusEl.dataset.status = 'disconnected';
+        statusEl.dataset.status = loginExpired ? 'login-expired' : 'disconnected';
         statusEl.dataset.method = '';
         statusEl.title = statusTitle;
-        updateStatusCheckResult(fieldset, message, 'disconnected', statusTitle, '');
-        setConnectButtonsVisible(container, !useBearerToken() || Boolean(data.bearer_error));
+        toggleLoginLink(statusEl, loginExpired);
+        updateStatusCheckResult(fieldset, message, statusEl.dataset.status, statusTitle, '');
+        setConnectButtonsVisible(
+          container,
+          !loginExpired && (!useBearerToken() || Boolean(data.bearer_error)),
+        );
         if (fallbackHint) fallbackHint.hidden = false;
       }
     } catch (e) {

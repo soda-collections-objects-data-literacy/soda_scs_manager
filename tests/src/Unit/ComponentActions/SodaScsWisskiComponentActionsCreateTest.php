@@ -16,6 +16,7 @@ use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\Routing\UrlGeneratorInterface;
+use Drupal\Core\Url;
 use Drupal\soda_scs_manager\ComponentActions\SodaScsWisskiComponentActions;
 use Drupal\soda_scs_manager\Entity\SodaScsComponent;
 use Drupal\soda_scs_manager\Entity\SodaScsComponentInterface;
@@ -108,6 +109,13 @@ class SodaScsWisskiComponentActionsCreateTest extends UnitTestCase {
    * @var \Drupal\soda_scs_manager\Helpers\SodaScsNextcloudHelpers|\Prophecy\Prophecy\ObjectProphecy
    */
   protected $nextcloudHelpers;
+
+  /**
+   * The mocked project helpers.
+   *
+   * @var \Drupal\soda_scs_manager\Helpers\SodaScsProjectHelpers|\Prophecy\Prophecy\ObjectProphecy
+   */
+  protected $projectHelpers;
 
   /**
    * The mocked Nextcloud mount manager.
@@ -252,8 +260,8 @@ class SodaScsWisskiComponentActionsCreateTest extends UnitTestCase {
     $this->keycloakHelpers = $this->prophesize(SodaScsKeycloakHelpers::class);
     $this->keycloakHelpers->getKeycloakToken()->willReturn('not-a-token');
 
-    $projectHelpers = $this->prophesize(SodaScsProjectHelpers::class);
-    $projectHelpers->getUserSsoUuid(Argument::any())->willReturn(NULL);
+    $this->projectHelpers = $this->prophesize(SodaScsProjectHelpers::class);
+    $this->projectHelpers->getUserSsoUuid(Argument::any())->willReturn(NULL);
 
     $this->nextcloudHelpers = $this->prophesize(SodaScsNextcloudHelpers::class);
     $this->nextcloudHelpers->isBearerEnabled()->willReturn(FALSE);
@@ -327,7 +335,7 @@ class SodaScsWisskiComponentActionsCreateTest extends UnitTestCase {
       $this->prophesize(SodaScsServiceRequestInterface::class)->reveal(),
       $this->portainerHelpers->reveal(),
       $this->portainer->reveal(),
-      $projectHelpers->reveal(),
+      $this->projectHelpers->reveal(),
       $this->serviceHelpers->reveal(),
       $this->serviceKeyActions->reveal(),
       $this->prophesize(SodaScsSnapshotHelpers::class)->reveal(),
@@ -373,6 +381,7 @@ class SodaScsWisskiComponentActionsCreateTest extends UnitTestCase {
     $container->set('url_generator', $urlGenerator->reveal());
     \Drupal::setContainer($container);
     $this->nextcloudHelpers->ensureCredentials(Argument::cetera())->willReturn(NULL);
+    $this->nextcloudHelpers->isLoginExpired(Argument::any())->willReturn(FALSE);
     $this->portainer->makeRequest(Argument::cetera())->shouldNotBeCalled();
     $this->messenger->addError(Argument::cetera())->shouldNotBeCalled();
 
@@ -383,6 +392,35 @@ class SodaScsWisskiComponentActionsCreateTest extends UnitTestCase {
     $this->assertSame($result['error']->getUserMessage(), $result['message']);
     $this->assertStringContainsString('/user/7/connected-accounts', (string) $result['message']);
     $this->assertStringNotContainsString('Nextcloud account of user', (string) $result['message']);
+  }
+
+  /**
+   * An expired SSO login asks the user to log in again, not to connect Drive.
+   */
+  public function testCreateComponentAsksToLogInAgainWhenLoginExpired(): void {
+    $urlGenerator = $this->prophesize(UrlGeneratorInterface::class);
+    $urlGenerator->generateFromRoute(
+      'openid_connect.login',
+      [],
+      Argument::that(static fn (array $options): bool => ($options['query']['destination'] ?? NULL) === '/soda-scs-manager/project/3'),
+      Argument::cetera(),
+    )->willReturn('/user/login/openid_connect?destination=/soda-scs-manager/project/3');
+    $urlGenerator->generateFromRoute('openid_connect.accounts_controller_index', Argument::cetera())->shouldNotBeCalled();
+    $container = new ContainerBuilder();
+    $container->set('url_generator', $urlGenerator->reveal());
+    \Drupal::setContainer($container);
+    $this->nextcloudHelpers->ensureCredentials(Argument::cetera())->willReturn(NULL);
+    $this->nextcloudHelpers->isLoginExpired(Argument::any())->willReturn(TRUE);
+    $this->portainer->makeRequest(Argument::cetera())->shouldNotBeCalled();
+
+    $result = $this->actions->createComponent($this->component());
+
+    $this->assertCompleteFailure($result);
+    $this->assertInstanceOf(SodaScsUserFacingException::class, $result['error']);
+    $this->assertSame('OIDC login of user 7 has expired and could not be refreshed.', $result['error']->getMessage());
+    $this->assertSame($result['error']->getUserMessage(), $result['message']);
+    $this->assertSame('Your login has expired. Please <a href=":url">log in again</a> and create the WissKI once more.', $result['message']->getUntranslatedString());
+    $this->assertStringContainsString('/user/login/openid_connect?destination=/soda-scs-manager/project/3', (string) $result['message']);
   }
 
   /**
@@ -1515,6 +1553,9 @@ class SodaScsWisskiComponentActionsCreateTest extends UnitTestCase {
     $project->label()->willReturn('Project One');
     $project->get('members')->willReturn($this->fieldList());
     $project->get('groupId')->willReturn($this->fieldList('1000'));
+    $projectUrl = $this->prophesize(Url::class);
+    $projectUrl->toString()->willReturn('/soda-scs-manager/project/3');
+    $project->toUrl()->willReturn($projectUrl->reveal());
 
     $fields = [
       'machineName' => $this->fieldList('foo'),

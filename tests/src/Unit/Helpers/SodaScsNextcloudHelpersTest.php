@@ -18,6 +18,7 @@ use Drupal\soda_scs_manager\Helpers\SodaScsNextcloudHelpers;
 use Drupal\soda_scs_manager\Helpers\SodaScsProjectHelpers;
 use Drupal\soda_scs_manager\RequestActions\SodaScsNextcloudServiceActions;
 use Drupal\soda_scs_manager\Service\NextcloudMountCredentialsStore;
+use Drupal\soda_scs_manager\Service\SodaScsOidcAccessToken;
 use Drupal\soda_scs_manager\ValueObject\SodaScsResult;
 use Drupal\Tests\UnitTestCase;
 use Drupal\user\UserInterface;
@@ -88,7 +89,19 @@ class SodaScsNextcloudHelpersTest extends UnitTestCase {
       $containerHelpers ?? $this->createMock(SodaScsContainerHelpers::class),
       $credentialsStore ?? $this->createMock(NextcloudMountCredentialsStore::class),
       $cache ?? $this->createMock(CacheBackendInterface::class),
+      $this->oidcAccessTokenFromSession($openIdConnectSession),
     );
+  }
+
+  /**
+   * An OIDC token service that hands out the session's token unchanged.
+   */
+  private function oidcAccessTokenFromSession(?OpenIDConnectSessionInterface $session): SodaScsOidcAccessToken {
+    $oidcAccessToken = $this->createMock(SodaScsOidcAccessToken::class);
+    $oidcAccessToken->method('current')->willReturnCallback(
+      static fn (): ?string => $session?->retrieveAccessToken(FALSE),
+    );
+    return $oidcAccessToken;
   }
 
   /**

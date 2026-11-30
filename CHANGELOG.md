@@ -22,6 +22,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Nextcloud (401, 403) removes it, so Drive works again on its own after a
   Nextcloud upgrade.
   Related: [#3642751](https://www.drupal.org/project/soda_scs_manager/issues/3642751).
+- Drive SSO works again in a session that is older than the Keycloak access
+  token: the Manager renews the token with the session's refresh token before
+  it asks Nextcloud. When that is no longer possible, the user is asked to
+  log in again (the Drive status shows a "Log in again" link) instead of
+  seeing the generic SSO error, and Keycloak is asked again only after five
+  minutes.
+  Related: [#3642752](https://www.drupal.org/project/soda_scs_manager/issues/3642752).
 - A failed request to Portainer, Nextcloud, Keycloak, WebProtégé, the
   triplestore or the Docker API is logged as one line with method, address
   and status, plus a shortened response, instead of the whole request and
