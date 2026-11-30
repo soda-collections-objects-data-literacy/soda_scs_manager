@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\soda_scs_manager\Unit\Helpers;
 
+use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
@@ -35,6 +36,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversMethod(SodaScsNextcloudHelpers::class, 'isKeycloakUserMissing')]
 #[CoversMethod(SodaScsNextcloudHelpers::class, 'canEnsureCredentials')]
 #[CoversMethod(SodaScsNextcloudHelpers::class, 'ensureAccountViaOcc')]
+#[CoversMethod(SodaScsNextcloudHelpers::class, 'ensureCredentials')]
 #[Group('soda_scs_manager')]
 class SodaScsNextcloudHelpersTest extends UnitTestCase {
 
@@ -50,6 +52,8 @@ class SodaScsNextcloudHelpersTest extends UnitTestCase {
     ?OpenIDConnectSessionInterface $openIdConnectSession = NULL,
     ?SodaScsContainerHelpers $containerHelpers = NULL,
     ?NextcloudMountCredentialsStore $credentialsStore = NULL,
+    ?LoggerChannelInterface $logger = NULL,
+    ?CacheBackendInterface $cache = NULL,
   ): SodaScsNextcloudHelpers {
     $nextcloudActions ??= $this->createMock(SodaScsNextcloudServiceActions::class);
     $nextcloudActions->method('getOidcUsernamePrefix')->willReturn($prefix);
@@ -67,7 +71,7 @@ class SodaScsNextcloudHelpersTest extends UnitTestCase {
     $configFactory->method('get')->with('soda_scs_manager.settings')->willReturn($config);
 
     $loggerFactory = $this->createMock(LoggerChannelFactoryInterface::class);
-    $loggerFactory->method('get')->willReturn($this->createMock(LoggerChannelInterface::class));
+    $loggerFactory->method('get')->willReturn($logger ?? $this->createMock(LoggerChannelInterface::class));
 
     return new SodaScsNextcloudHelpers(
       $nextcloudActions,
@@ -80,6 +84,7 @@ class SodaScsNextcloudHelpersTest extends UnitTestCase {
       $loggerFactory,
       $containerHelpers ?? $this->createMock(SodaScsContainerHelpers::class),
       $credentialsStore ?? $this->createMock(NextcloudMountCredentialsStore::class),
+      $cache ?? $this->createMock(CacheBackendInterface::class),
     );
   }
 
@@ -455,6 +460,72 @@ class SodaScsNextcloudHelpersTest extends UnitTestCase {
 
     $withoutPassword = $this->createHelper('', NULL, $this->createProjectHelpers('sub-1'), NULL, NULL, NULL, $containerHelpers);
     $this->assertFalse($withoutPassword->ensureAccountViaOcc($this->createMock(UserInterface::class), ''));
+  }
+
+  /**
+   * A failing app password creation is logged once, then paused.
+   *
+   * Flow B is possible (Bearer on, the owner is the current user with a
+   * token), but Nextcloud rejects the user lookup, so createAppPassword()
+   * throws. The cause is logged once with the user, the user-facing text is
+   * not logged again, and a second call within the pause does not ask
+   * Nextcloud again.
+   */
+  public function testEnsureCredentialsLogsCauseOnceAndPausesRetries(): void {
+    $nextcloudActions = $this->createMock(SodaScsNextcloudServiceActions::class);
+    $nextcloudActions->method('getUseBearerToken')->willReturn(TRUE);
+    $nextcloudActions->method('buildGetRequest')->willReturn(['success' => TRUE]);
+    $nextcloudActions->expects($this->once())->method('makeRequest')->willReturn([
+      'success' => FALSE,
+      'error'   => 'HTTP 401',
+    ]);
+    $nextcloudActions->expects($this->never())->method('buildCreateRequest');
+
+    $currentUser = $this->createMock(AccountProxyInterface::class);
+    $currentUser->method('id')->willReturn(5);
+    $session = $this->createMock(OpenIDConnectSessionInterface::class);
+    $session->method('retrieveAccessToken')->willReturn('token');
+    $owner = $this->createMock(UserInterface::class);
+    $owner->method('id')->willReturn(5);
+    $owner->method('getAccountName')->willReturn('owner');
+
+    $keycloakHelpers = $this->createMock(SodaScsKeycloakHelpers::class);
+    $keycloakHelpers->expects($this->never())->method('setKeycloakUserAttributes');
+
+    $warnings = [];
+    $logger = $this->createMock(LoggerChannelInterface::class);
+    $logger->method('warning')->willReturnCallback(static function (string|\Stringable $message, array $context = []) use (&$warnings): void {
+      $warnings[] = ['message' => (string) $message, 'context' => $context];
+    });
+
+    $cached = [];
+    $cache = $this->createMock(CacheBackendInterface::class);
+    $cache->method('get')->willReturnCallback(static function (string $cid) use (&$cached): object|false {
+      return isset($cached[$cid]) ? (object) ['data' => $cached[$cid]] : FALSE;
+    });
+    $cache->method('set')->willReturnCallback(static function (string $cid, mixed $data, int $expire) use (&$cached): void {
+      $cached[$cid] = $data;
+    });
+
+    $helper = $this->createHelper(
+      nextcloudActions: $nextcloudActions,
+      projectHelpers: $this->createProjectHelpers(NULL),
+      keycloakHelpers: $keycloakHelpers,
+      currentUser: $currentUser,
+      openIdConnectSession: $session,
+      logger: $logger,
+      cache: $cache,
+    );
+    $helper->setStringTranslation($this->getStringTranslationStub());
+
+    $this->assertNull($helper->ensureCredentials($owner));
+    $this->assertNull($helper->ensureCredentials($owner), 'The second call within the pause returns NULL without asking Nextcloud.');
+
+    $this->assertCount(1, $warnings);
+    $this->assertSame('Nextcloud SSO @operation failed (current user @uid): @detail', $warnings[0]['message']);
+    $this->assertSame(5, $warnings[0]['context']['@uid']);
+    $this->assertSame('HTTP 401', $warnings[0]['context']['@detail']);
+    $this->assertArrayHasKey('soda_scs_manager:nextcloud_app_password_failed:5', $cached);
   }
 
   /**
