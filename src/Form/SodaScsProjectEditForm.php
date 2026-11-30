@@ -24,6 +24,7 @@ use Drupal\soda_scs_manager\Helpers\SodaScsProjectMembershipHelpers;
 use Drupal\soda_scs_manager\Helpers\SodaScsWebprotegeHelpers;
 use Drupal\soda_scs_manager\RequestActions\SodaScsServiceRequestInterface;
 use Drupal\soda_scs_manager\Service\NextcloudProjectMountManager;
+use Drupal\soda_scs_manager\Service\SodaScsWisskiTeamFolderRebind;
 use Drupal\soda_scs_manager\Traits\SodaScsProjectMemberInvitationTrait;
 use Drupal\soda_scs_manager\Traits\SodaScsProjectNameCheckFormTrait;
 use Drupal\user\UserInterface;
@@ -141,6 +142,13 @@ class SodaScsProjectEditForm extends ContentEntityForm {
   protected NextcloudProjectMountManager $projectMountManager;
 
   /**
+   * Points the project's WissKIs at a renamed Team Folder.
+   *
+   * @var \Drupal\soda_scs_manager\Service\SodaScsWisskiTeamFolderRebind
+   */
+  protected SodaScsWisskiTeamFolderRebind $wisskiTeamFolderRebind;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container) {
@@ -160,6 +168,7 @@ class SodaScsProjectEditForm extends ContentEntityForm {
       $container->get('soda_scs_manager.project_db_access.helpers'),
       $container->get('soda_scs_manager.webprotege.helpers'),
       $container->get('soda_scs_manager.nextcloud_project_mount.manager'),
+      $container->get('soda_scs_manager.wisski_team_folder.rebind'),
     );
   }
 
@@ -182,6 +191,7 @@ class SodaScsProjectEditForm extends ContentEntityForm {
     SodaScsProjectDbAccessHelpers $projectDbAccessHelpers,
     SodaScsWebprotegeHelpers $webprotegeHelpers,
     NextcloudProjectMountManager $projectMountManager,
+    SodaScsWisskiTeamFolderRebind $wisskiTeamFolderRebind,
   ) {
     parent::__construct($entity_repository, $entity_type_bundle_info, $time);
     $this->currentUser = $currentUser;
@@ -196,6 +206,7 @@ class SodaScsProjectEditForm extends ContentEntityForm {
     $this->projectDbAccessHelpers = $projectDbAccessHelpers;
     $this->webprotegeHelpers = $webprotegeHelpers;
     $this->projectMountManager = $projectMountManager;
+    $this->wisskiTeamFolderRebind = $wisskiTeamFolderRebind;
   }
 
   /**
@@ -513,9 +524,16 @@ class SodaScsProjectEditForm extends ContentEntityForm {
   public function save(array $form, FormStateInterface $form_state): void {
     /** @var \Drupal\soda_scs_manager\Entity\SodaScsProject $project */
     $project = $this->entity;
-    $previousLabel = '';
-    if (isset($project->original) && $project->original instanceof SodaScsProjectInterface) {
-      $previousLabel = (string) $project->original->label();
+    // The entity's original is only set while it is saved, so the label
+    // before this edit comes from storage.
+    $storedProject = $project->isNew() ? NULL : $this->entityTypeManager
+      ->getStorage($project->getEntityTypeId())
+      ->loadUnchanged($project->id());
+    $previousLabel = $storedProject instanceof SodaScsProjectInterface ? (string) $storedProject->label() : '';
+    // A renamed label names the Team Folder: no leading or trailing spaces.
+    // An unchanged label stays as it is, so it keeps matching its folder.
+    if ((string) $project->label() !== $previousLabel) {
+      $project->set('label', trim((string) $project->label()));
     }
 
     parent::save($form, $form_state);
@@ -559,9 +577,17 @@ class SodaScsProjectEditForm extends ContentEntityForm {
           '@error' => $updateFolder->error,
         ]));
       }
-      elseif ($this->projectMountManager->needsProjectMount($project)) {
-        // The mount path contains the label; remount now instead of on cron.
-        $this->projectMountManager->ensureProjectMounted($project);
+      else {
+        // The mount paths contain the label; remount now instead of on cron.
+        if ($this->projectMountManager->needsProjectMount($project)) {
+          $this->projectMountManager->ensureProjectMounted($project);
+        }
+        $staleWisskis = $this->wisskiTeamFolderRebind->rebindAfterRename($project, $previousLabel);
+        if ($staleWisskis !== []) {
+          $this->messenger()->addError($this->t('The Team Folder was renamed, but the WissKI instances @wisskis still use the old name and do not see their Drive files. Please contact your site administrator.', [
+            '@wisskis' => implode(', ', $staleWisskis),
+          ]));
+        }
       }
     }
 

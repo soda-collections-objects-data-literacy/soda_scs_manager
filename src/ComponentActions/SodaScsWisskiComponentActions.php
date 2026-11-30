@@ -1345,6 +1345,23 @@ class SodaScsWisskiComponentActions implements SodaScsComponentActionsInterface 
           throw new \Exception('WissKI must belong to a project so its Nextcloud Team Folder can be mounted.');
         }
 
+        // A project created while Nextcloud was down has no Team Folder yet.
+        $teamFolder = $this->sodaScsProjectHelpers->ensureProjectTeamFolder($project);
+        if (!$teamFolder->success) {
+          $userMessage = !empty($teamFolder->data['conflict'])
+            ? $this->t('The name @project is already used by a folder in Nextcloud. Please choose a different name.', [
+              '@project' => $project->label(),
+            ])
+            : $this->t('The Team Folder of project @project is missing and could not be created in Nextcloud. Please try again later. If this keeps happening, contact your site administrator.', [
+              '@project' => $project->label(),
+            ]);
+          // phpcs:ignore DrupalPractice.General.ExceptionT.ExceptionT
+          throw new SodaScsUserFacingException(
+            sprintf('Nextcloud Team Folder of project %s is missing and could not be created: %s', $project->id(), $teamFolder->error),
+            $userMessage,
+          );
+        }
+
         $this->nextcloudMountManager->ensureUserMountDirectory($owner);
         if (!$this->nextcloudMountManager->ensureProjectTeamFolderReady($owner, $project)) {
           // The translated text is the separate user message; the exception

@@ -51,6 +51,16 @@ class SodaScsProjectHelpers {
   ];
 
   /**
+   * OCS status of a successful Nextcloud request.
+   */
+  protected const OCS_STATUS_OK = 100;
+
+  /**
+   * OCS status for a user Nextcloud does not know (no Drive login yet).
+   */
+  protected const OCS_STATUS_UNKNOWN_USER = 103;
+
+  /**
    * The logger channel.
    *
    * @var \Drupal\Core\Logger\LoggerChannelInterface
@@ -1015,10 +1025,21 @@ class SodaScsProjectHelpers {
       );
     }
 
-    $existingId = $this->findManagedFolderIdByExternalProjectId($projectId);
+    // Without a readable list a missing folder cannot be told from one that
+    // Nextcloud did not report: never create in that case.
+    $folders = $this->fetchManagedFoldersByExternalProjectId();
+    if ($folders === NULL) {
+      return SodaScsResult::failure(
+        'Nextcloud Team Folder list could not be read.',
+        (string) $this->t('Could not create Nextcloud Team Folder for project @project.', [
+          '@project' => $label,
+        ]),
+      );
+    }
+    $existingId = (int) ($folders[$projectId]['id'] ?? 0) ?: NULL;
     if ($existingId !== NULL) {
       return SodaScsResult::success(
-        data: ['folderId' => $existingId],
+        data: ['folderId' => $existingId, 'created' => FALSE],
         message: (string) $this->t('Nextcloud Team Folder already exists for project @project.', [
           '@project' => $label,
         ]),
@@ -1063,11 +1084,70 @@ class SodaScsProjectHelpers {
 
     $folderId = (int) ($data['folder']['id'] ?? 0);
     return SodaScsResult::success(
-      data: ['folderId' => $folderId, 'folder' => $data['folder'] ?? []],
+      data: ['folderId' => $folderId, 'folder' => $data['folder'] ?? [], 'created' => TRUE],
       message: (string) $this->t('Created Nextcloud Team Folder for project @project.', [
         '@project' => $label,
       ]),
     );
+  }
+
+  /**
+   * Returns the project's Team Folder and creates it when it is missing.
+   *
+   * A project created while Nextcloud was unavailable has no Team Folder
+   * (and no Nextcloud group, which Nextcloud creates with the folder); the
+   * applications that need it create it here.
+   *
+   * @return \Drupal\soda_scs_manager\ValueObject\SodaScsResult
+   *   On success, data holds 'folderId' and whether it was 'created'.
+   */
+  public function ensureProjectTeamFolder(SodaScsProjectInterface $project): SodaScsResult {
+    $result = $this->createProjectTeamFolder($project);
+    if (!$result->success) {
+      if (!empty($result->data['conflict'])) {
+        return $result;
+      }
+      return SodaScsResult::failure(
+        (string) $result->error,
+        (string) $this->t('The Team Folder of project @project is missing and could not be created in Nextcloud. Please try again later. If this keeps happening, contact your site administrator.', [
+          '@project' => $project->label(),
+        ]),
+        // createProjectTeamFolder() has logged the cause.
+        log: FALSE,
+      );
+    }
+    if (!empty($result->data['created'])) {
+      $this->logger->notice('Created the missing Nextcloud Team Folder of project @id.', [
+        '@id' => $project->id(),
+      ]);
+      // Member invitations accepted meanwhile could not join the group,
+      // which did not exist yet.
+      $this->grantTeamFolderAccess($project);
+    }
+    return $result;
+  }
+
+  /**
+   * Adds owner and members to the project's Nextcloud group.
+   *
+   * Nextcloud copies Keycloak groups only at Drive login, so the Team Folder
+   * would stay hidden until then. Users without a Drive account get the group
+   * at their first login (Nextcloud answers "unknown user"). The request is
+   * built here, not through SodaScsNextcloudHelpers, which depends on this
+   * class.
+   */
+  public function grantTeamFolderAccess(SodaScsProjectInterface $project): void {
+    $groupId = (string) ($project->get('groupId')->value ?? '');
+    if ($groupId === '') {
+      return;
+    }
+    $users = $project->get('members')->referencedEntities();
+    $users[] = $project->get('owner')->entity;
+    foreach ($users as $user) {
+      if ($user instanceof UserInterface) {
+        $this->addUserToNextcloudGroup($groupId, $user);
+      }
+    }
   }
 
   /**
@@ -1268,15 +1348,11 @@ class SodaScsProjectHelpers {
    */
   public function syncProjectTeamFolderGroups(SodaScsProjectInterface $project, ?bool $withProjectMount = NULL): SodaScsResult {
     $label = (string) $project->label();
-    $folderId = $this->findManagedFolderIdByExternalProjectId((string) $project->id());
-    if ($folderId === NULL) {
-      return SodaScsResult::failure(
-        'Team Folder not found.',
-        (string) $this->t('No Nextcloud Team Folder found for project @project.', [
-          '@project' => $label,
-        ]),
-      );
+    $folder = $this->ensureProjectTeamFolder($project);
+    if (!$folder->success) {
+      return $folder;
     }
+    $folderId = (int) $folder->data['folderId'];
 
     $request = $this->sodaScsNextcloudServiceActions->buildUpdateProjectFolderRequest([
       'folderId' => $folderId,
@@ -1376,15 +1452,26 @@ class SodaScsProjectHelpers {
    *   scs_manager_integration.
    */
   public function listManagedFoldersByExternalProjectId(): array {
+    return $this->fetchManagedFoldersByExternalProjectId() ?? [];
+  }
+
+  /**
+   * Same as listManagedFoldersByExternalProjectId(), NULL when Nextcloud fails.
+   *
+   * @return array<string, array<string, mixed>>|null
+   *   Map of Drupal project id => folder payload, or NULL when the list could
+   *   not be read.
+   */
+  protected function fetchManagedFoldersByExternalProjectId(): ?array {
     $request = $this->sodaScsNextcloudServiceActions->buildAdminProjectFoldersRequest([]);
     if (empty($request['success'])) {
-      return [];
+      return NULL;
     }
 
     $response = $this->sodaScsNextcloudServiceActions->makeRequest($request);
     $data = $this->decodeNextcloudOcsData($response);
     if ($data === NULL) {
-      return [];
+      return NULL;
     }
 
     $map = [];
@@ -1413,6 +1500,51 @@ class SodaScsProjectHelpers {
       return NULL;
     }
     return (int) ($folder['id'] ?? 0) ?: NULL;
+  }
+
+  /**
+   * Adds one user to a Nextcloud group; logs and returns FALSE on failure.
+   */
+  protected function addUserToNextcloudGroup(string $groupId, UserInterface $user): bool {
+    // Nextcloud user ids are the raw Keycloak sub (user_oidc without prefix).
+    $nextcloudUserId = $this->getUserSsoUuid($user);
+    if ($nextcloudUserId === NULL || $nextcloudUserId === '') {
+      return FALSE;
+    }
+    $request = $this->sodaScsNextcloudServiceActions->buildAddUserToGroupRequest([
+      'groupId' => $groupId,
+      'userId' => $nextcloudUserId,
+    ]);
+    if (empty($request['success'])) {
+      $this->logger->warning('Nextcloud group membership for user @user not changed: @error', [
+        '@user' => $user->id(),
+        '@error' => (string) ($request['error'] ?? 'request could not be built'),
+      ]);
+      return FALSE;
+    }
+    $response = $this->sodaScsNextcloudServiceActions->makeRequest($request);
+    $statusCode = $this->decodeNextcloudOcsStatusCode($response);
+    if ($statusCode === self::OCS_STATUS_OK) {
+      return TRUE;
+    }
+    $this->logger->log(
+      $statusCode === self::OCS_STATUS_UNKNOWN_USER ? 'notice' : 'warning',
+      'Could not join Nextcloud group @group for user @user (OCS status @status).',
+      ['@group' => $groupId, '@user' => $user->id(), '@status' => $statusCode ?? 'none'],
+    );
+    return FALSE;
+  }
+
+  /**
+   * OCS status code of a successful makeRequest() response, or NULL.
+   */
+  protected function decodeNextcloudOcsStatusCode(array $response): ?int {
+    if (empty($response['success'])) {
+      return NULL;
+    }
+    $decoded = json_decode((string) $response['data']['nextcloudResponse']->getBody(), TRUE);
+    $statusCode = is_array($decoded) ? ($decoded['ocs']['meta']['statuscode'] ?? NULL) : NULL;
+    return is_numeric($statusCode) ? (int) $statusCode : NULL;
   }
 
   /**

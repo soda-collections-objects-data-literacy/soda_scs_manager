@@ -262,6 +262,8 @@ class SodaScsWisskiComponentActionsCreateTest extends UnitTestCase {
 
     $this->projectHelpers = $this->prophesize(SodaScsProjectHelpers::class);
     $this->projectHelpers->getUserSsoUuid(Argument::any())->willReturn(NULL);
+    $this->projectHelpers->ensureProjectTeamFolder(Argument::any())
+      ->willReturn(SodaScsResult::success(data: ['folderId' => 1, 'created' => FALSE], message: ''));
 
     $this->nextcloudHelpers = $this->prophesize(SodaScsNextcloudHelpers::class);
     $this->nextcloudHelpers->isBearerEnabled()->willReturn(FALSE);
@@ -411,6 +413,7 @@ class SodaScsWisskiComponentActionsCreateTest extends UnitTestCase {
     \Drupal::setContainer($container);
     $this->nextcloudHelpers->ensureCredentials(Argument::cetera())->willReturn(NULL);
     $this->nextcloudHelpers->isLoginExpired(Argument::any())->willReturn(TRUE);
+    $this->projectHelpers->ensureProjectTeamFolder(Argument::any())->shouldNotBeCalled();
     $this->portainer->makeRequest(Argument::cetera())->shouldNotBeCalled();
 
     $result = $this->actions->createComponent($this->component());
@@ -421,6 +424,42 @@ class SodaScsWisskiComponentActionsCreateTest extends UnitTestCase {
     $this->assertSame($result['error']->getUserMessage(), $result['message']);
     $this->assertSame('Your login has expired. Please <a href=":url">log in again</a> and create the WissKI once more.', $result['message']->getUntranslatedString());
     $this->assertStringContainsString('/user/login/openid_connect?destination=/soda-scs-manager/project/3', (string) $result['message']);
+  }
+
+  /**
+   * A missing Team Folder that cannot be created stops before Portainer.
+   */
+  public function testCreateComponentReportsMissingTeamFolderWhenItCannotBeCreated(): void {
+    $this->projectHelpers->ensureProjectTeamFolder(Argument::any())
+      ->willReturn(SodaScsResult::failure('HTTP 503', 'not shown', log: FALSE));
+    $this->mountManager->ensureProjectTeamFolderReady(Argument::cetera())->shouldNotBeCalled();
+    $this->portainer->makeRequest(Argument::cetera())->shouldNotBeCalled();
+
+    $result = $this->actions->createComponent($this->component());
+
+    $this->assertCompleteFailure($result);
+    $this->assertInstanceOf(SodaScsUserFacingException::class, $result['error']);
+    $this->assertSame('Nextcloud Team Folder of project 3 is missing and could not be created: HTTP 503', $result['error']->getMessage());
+    $this->assertSame($result['error']->getUserMessage(), $result['message']);
+    $this->assertStringContainsString('missing and could not be created', (string) $result['message']);
+    $this->assertStringContainsString('Project One', (string) $result['message']);
+  }
+
+  /**
+   * A Team Folder name taken in Nextcloud asks for another project name.
+   */
+  public function testCreateComponentReportsTakenNameWhenTeamFolderConflicts(): void {
+    $this->projectHelpers->ensureProjectTeamFolder(Argument::any())
+      ->willReturn(new SodaScsResult(success: FALSE, data: ['conflict' => TRUE], error: 'HTTP 409', message: 'not shown'));
+    $this->mountManager->ensureProjectTeamFolderReady(Argument::cetera())->shouldNotBeCalled();
+    $this->portainer->makeRequest(Argument::cetera())->shouldNotBeCalled();
+
+    $result = $this->actions->createComponent($this->component());
+
+    $this->assertCompleteFailure($result);
+    $this->assertInstanceOf(SodaScsUserFacingException::class, $result['error']);
+    $this->assertSame('The name @project is already used by a folder in Nextcloud. Please choose a different name.', $result['message']->getUntranslatedString());
+    $this->assertStringContainsString('Project One', (string) $result['message']);
   }
 
   /**

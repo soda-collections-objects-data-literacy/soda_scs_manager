@@ -200,6 +200,8 @@ services:
     class: Drupal\soda_scs_manager\Service\NextcloudMounterClient
   soda_scs_manager.nextcloud_mount.credentials:
     class: Drupal\soda_scs_manager\Service\NextcloudMountCredentialsStore
+  soda_scs_manager.wisski_team_folder.rebind:
+    class: Drupal\soda_scs_manager\Service\SodaScsWisskiTeamFolderRebind
   soda_scs_manager.oidc_access_token:
     class: Drupal\soda_scs_manager\Service\SodaScsOidcAccessToken
   soda_scs_manager.nextcloud_mount.manager:

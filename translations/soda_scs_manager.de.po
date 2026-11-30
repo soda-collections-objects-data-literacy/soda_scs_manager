@@ -3658,11 +3658,6 @@ msgstr "Schließen"
 msgid "Project 1"
 msgstr "Projekt 1"
 
-#: soda_scs_manager.module
-#: src/Form/SodaScsProjectCreateForm.php
-msgid "Failed to create Nextcloud Team Folder for project @project: @error"
-msgstr "Nextcloud-Teamordner für Projekt @project konnte nicht erstellt werden: @error"
-
 #: src/Form/SodaScsProjectEditForm.php
 msgid "Failed to update Keycloak group label for project @project: @error"
 msgstr "Keycloak-Gruppenlabel für Projekt @project konnte nicht aktualisiert werden: @error"
@@ -5844,6 +5839,15 @@ msgstr "Ihr Nextcloud-Konto ist nicht verbunden. <a href=\":url\">Verbinden Sie 
 msgid "The Team Folder of project %project is not ready yet. Try again in a few minutes."
 msgstr "Der Team Folder des Projekts %project ist noch nicht bereit. Versuchen Sie es in ein paar Minuten erneut."
 
+#: src/ComponentActions/SodaScsWisskiComponentActions.php
+#: src/Helpers/SodaScsProjectHelpers.php
+msgid "The Team Folder of project @project is missing and could not be created in Nextcloud. Please try again later. If this keeps happening, contact your site administrator."
+msgstr "Der Team Folder des Projekts @project fehlt und konnte in Nextcloud nicht angelegt werden. Bitte versuchen Sie es später erneut. Wenn das Problem weiterhin besteht, wenden Sie sich an den Site-Administrator."
+
+#: src/Service/SodaScsProjectProvisioner.php
+msgid "The Team Folder of project @project could not be created in Nextcloud yet. It is created as soon as an application of the project needs it."
+msgstr "Der Team Folder des Projekts @project konnte in Nextcloud noch nicht angelegt werden. Er wird angelegt, sobald eine Anwendung des Projekts ihn braucht."
+
 #: js/nextcloudConnect.js
 #: src/Controller/SodaScsNextcloudConnectController.php
 #: src/Helpers/SodaScsNextcloudHelpers.php
@@ -5853,6 +5857,10 @@ msgstr "Ihre Anmeldung ist abgelaufen. Bitte melden Sie sich erneut an."
 #: js/nextcloudConnect.js
 msgid "Log in again"
 msgstr "Erneut anmelden"
+
+#: src/Form/SodaScsProjectEditForm.php
+msgid "The Team Folder was renamed, but the WissKI instances @wisskis still use the old name and do not see their Drive files. Please contact your site administrator."
+msgstr "Der Team Folder wurde umbenannt, aber die WissKI-Instanzen @wisskis verwenden noch den alten Namen und sehen ihre Drive-Dateien nicht. Bitte wenden Sie sich an den Site-Administrator."
 
 #: src/ComponentActions/SodaScsWisskiComponentActions.php
 msgid "Your login has expired. Please <a href=\":url\">log in again</a> and create the WissKI once more."

@@ -29,6 +29,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   seeing the generic SSO error, and Keycloak is asked again only after five
   minutes.
   Related: [#3642752](https://www.drupal.org/project/soda_scs_manager/issues/3642752).
+- A project created while Nextcloud was unavailable gets its Team Folder
+  (and Nextcloud group, with owner and members in it) as soon as a WissKI,
+  JupyterHub or the project mount needs it, instead of failing with "not
+  ready yet" every time. The warning
+  on creation says so, and project names lose leading and trailing spaces on
+  creation and rename. **Find older projects without a Team Folder with
+  `drush soda_scs_manager:backfill-project-team-folders --all --dry-run`.**
+  Related: [#3642753](https://www.drupal.org/project/soda_scs_manager/issues/3642753).
+- Renaming a project renames its Keycloak group label and its Team Folder
+  again; the edit form never noticed the rename before. The project's WissKI
+  instances are redeployed with the new folder path, so they keep their
+  Drive files; a WissKI that cannot be redeployed is named in an error
+  message and keeps its old deployment.
+  Related: [#3642753](https://www.drupal.org/project/soda_scs_manager/issues/3642753).
 - A failed request to Portainer, Nextcloud, Keycloak, WebProtégé, the
   triplestore or the Docker API is logged as one line with method, address
   and status, plus a shortened response, instead of the whole request and

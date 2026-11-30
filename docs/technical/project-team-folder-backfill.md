@@ -6,6 +6,17 @@ This page records what was required for a successful backfill (validated with us
 
 **Preferred path:** Drush command below (Plan 07). The php:eval snippet remains as a manual fallback.
 
+## Missing folders repair themselves
+
+Since #3642753 a project whose Team Folder is missing (for example because
+Nextcloud was in maintenance mode when the project was created) gets it when
+something needs it: WissKI creation, JupyterHub and the project mount call
+`SodaScsProjectHelpers::ensureProjectTeamFolder()`. It creates the folder (and
+with it the Nextcloud group) and adds owner and members to the group. It creates
+nothing when Nextcloud cannot list the folders, so an unreadable list is never
+taken for a missing folder. The backfill below is for projects that nothing
+has touched since, and for the Keycloak attributes.
+
 ## Prerequisites
 
 - Nextcloud app `scs_manager_integration` enabled (`occ app:list` shows it).
