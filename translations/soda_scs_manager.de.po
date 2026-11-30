@@ -3517,6 +3517,22 @@ msgstr "***Zum Anzeigen klicken***"
 msgid "Password copied to clipboard."
 msgstr "Passwort in die Zwischenablage kopiert."
 
+#: js/shadowServiceKeys.js
+msgid "Show and copy"
+msgstr "Anzeigen und kopieren"
+
+#: js/shadowServiceKeys.js
+msgid "Hide"
+msgstr "Ausblenden"
+
+#: js/shadowServiceKeys.js
+msgid "Copied to clipboard."
+msgstr "In die Zwischenablage kopiert."
+
+#: js/shadowServiceKeys.js
+msgid "Could not copy to clipboard."
+msgstr "Kopieren in die Zwischenablage fehlgeschlagen."
+
 #: js/throbberOverlay.js
 msgid "Performing action, please do not close the window"
 msgstr "Aktion wird ausgeführt, bitte schließen Sie das Fenster nicht."

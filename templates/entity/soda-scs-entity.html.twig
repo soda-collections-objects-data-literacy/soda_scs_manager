@@ -17,15 +17,17 @@
 <div class="application__details-left">
 	<section class="application__details-card application__details-card--general-information">
 		<h2 class="application__details-card-title h4">{{ 'General information'|t }}</h2>
+		<dl class="application__details-list">
 		{% if elements.developmentInstance %}
-			<p><span class="text--label">{{ 'Development instance'|t }}: </span>{{ elements.developmentInstance }}</p>
+			<div class="application__details-row"><dt>{{ 'Development instance'|t }}:</dt><dd>{{ elements.developmentInstance }}</dd></div>
 		{% endif %}
 		{% if elements.defaultLanguage %}
-			<p><span class="text--label">{{ 'Default language'|t }}: </span>{{ elements.defaultLanguage }}</p>
+			<div class="application__details-row"><dt>{{ 'Default language'|t }}:</dt><dd>{{ elements.defaultLanguage }}</dd></div>
 		{% endif %}
 		{% if elements.machineName %}
-			<p><span class="text--label">{{ 'Machine name'|t }}: </span>{{ elements.machineName }}</p>
+			<div class="application__details-row"><dt>{{ 'Machine name'|t }}:</dt><dd>{{ elements.machineName }}</dd></div>
 		{% endif %}
+		</dl>
 	</section>
 
 	{% if elements.triplestoreCredentials %}

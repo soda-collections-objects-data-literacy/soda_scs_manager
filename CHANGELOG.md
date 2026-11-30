@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Application details now present general information and endpoint access in
+  aligned rows, with keyboard-accessible controls to show and copy credentials.
+
 ## [4.9.1] - 2026-11-30
 
 ### Fixed
