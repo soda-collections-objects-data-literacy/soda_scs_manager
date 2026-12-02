@@ -87,6 +87,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bind with the mount of the Manager container and names the value to set
   when `snapshotHostPath` is missing or wrong.
   Related: [#3643133](https://www.drupal.org/project/soda_scs_manager/issues/3643133).
+- Without `SCS_DEMO_ACCOUNT_EMAIL` the account `scs_demo` gets the address
+  `scs-demo@scs-demo.invalid` instead of none, so admins can sign in as
+  `scs_demo`; Keycloak stopped such a login at "Update Account
+  Information". A `.invalid` address can never receive a password reset.
+  Related: [#3643139](https://www.drupal.org/project/soda_scs_manager/issues/3643139).
 
 ## [4.9.1] - 2026-11-30
 

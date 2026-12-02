@@ -38,6 +38,16 @@ class SodaScsDemoServiceAccount {
   public const EMAIL_ENV = 'SCS_DEMO_ACCOUNT_EMAIL';
 
   /**
+   * Address used while EMAIL_ENV is empty.
+   *
+   * Keycloak's user profile requires an e-mail address for a login (it
+   * stops at "Update Account Information" otherwise). The reserved .invalid
+   * domain (RFC 2606) can never receive mail, so nobody can use it to reset
+   * the password.
+   */
+  public const PLACEHOLDER_EMAIL = 'scs-demo@scs-demo.invalid';
+
+  /**
    * Constructs the service.
    */
   public function __construct(
@@ -85,7 +95,7 @@ class SodaScsDemoServiceAccount {
     $password = (string) getenv(self::PASSWORD_ENV);
     /** @var \Drupal\user\UserInterface $account */
     $account = $this->entityTypeManager->getStorage('user')->create([
-      'mail' => (string) getenv(self::EMAIL_ENV),
+      'mail' => self::configuredEmail(),
       'name' => SodaScsProtectedAccounts::DEMO_ACCOUNT_NAME,
       'pass' => $password !== '' ? $password : $this->passwordGenerator->generate(32),
       'status' => 1,
@@ -121,8 +131,8 @@ class SodaScsDemoServiceAccount {
 
     $account = $this->ensureDrupalAccount();
     $account->setPassword($password);
-    $email = (string) getenv(self::EMAIL_ENV);
-    $account->setEmail($email !== '' ? $email : NULL);
+    $email = self::configuredEmail();
+    $account->setEmail($email);
     $account->save();
 
     $keycloakUserId = $this->ensureKeycloakAccount($account, $email, $password);
@@ -154,6 +164,14 @@ class SodaScsDemoServiceAccount {
       message: 'The account scs_demo is ready.',
       data: ['account' => $account],
     );
+  }
+
+  /**
+   * The e-mail address of the account: EMAIL_ENV or the placeholder.
+   */
+  public static function configuredEmail(): string {
+    $email = trim((string) getenv(self::EMAIL_ENV));
+    return $email !== '' ? $email : self::PLACEHOLDER_EMAIL;
   }
 
   /**
@@ -198,10 +216,8 @@ class SodaScsDemoServiceAccount {
       'lastName' => 'Demo',
       'username' => $account->getAccountName(),
     ];
-    if ($email !== '') {
-      $body['email'] = $email;
-      $body['emailVerified'] = TRUE;
-    }
+    $body['email'] = $email;
+    $body['emailVerified'] = TRUE;
     $settings = $this->serviceHelpers->initKeycloakGeneralSettings();
     $response = $this->keycloakUserActions->makeRequest($this->keycloakUserActions->buildCreateRequest([
       'body' => $body,

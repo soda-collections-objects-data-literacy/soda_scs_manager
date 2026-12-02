@@ -149,7 +149,7 @@ class SodaScsDemoServiceAccountTest extends UnitTestCase {
   public function testEnsureDrupalAccountCreatesAccountWithoutExternalCalls(): void {
     $this->userStorage->method('loadByProperties')->willReturn([]);
     $this->userStorage->expects($this->once())->method('create')->with([
-      'mail' => '',
+      'mail' => SodaScsDemoServiceAccount::PLACEHOLDER_EMAIL,
       'name' => 'scs_demo',
       'pass' => 'generated-password',
       'status' => 1,
@@ -278,12 +278,15 @@ class SodaScsDemoServiceAccountTest extends UnitTestCase {
   }
 
   /**
-   * Without an e-mail address the Keycloak user gets none.
+   * Without an e-mail address the Keycloak user gets the placeholder.
+   *
+   * Issue 3643139: Keycloak stops a login without an address at "Update
+   * Account Information".
    */
-  public function testEnsureSendsNoEmailWhenNoneIsConfigured(): void {
+  public function testEnsureSendsPlaceholderEmailWhenNoneIsConfigured(): void {
     putenv(SodaScsDemoServiceAccount::PASSWORD_ENV . '=env-password');
     $this->userStorage->method('loadByProperties')->willReturn([4 => $this->account]);
-    $this->account->expects($this->once())->method('setEmail')->with(NULL);
+    $this->account->expects($this->once())->method('setEmail')->with(SodaScsDemoServiceAccount::PLACEHOLDER_EMAIL);
     $this->keycloakHelpers->method('getKeycloakToken')->willReturn('token');
     $created = NULL;
     $lookups = 0;
@@ -304,8 +307,8 @@ class SodaScsDemoServiceAccountTest extends UnitTestCase {
 
     $this->assertTrue($this->service()->ensure()->success);
 
-    $this->assertArrayNotHasKey('email', $created['body']);
-    $this->assertArrayNotHasKey('emailVerified', $created['body']);
+    $this->assertSame(SodaScsDemoServiceAccount::PLACEHOLDER_EMAIL, $created['body']['email']);
+    $this->assertTrue($created['body']['emailVerified']);
   }
 
   /**
@@ -362,12 +365,12 @@ class SodaScsDemoServiceAccountTest extends UnitTestCase {
   }
 
   /**
-   * Without a configured address the Keycloak user's former address is emptied.
+   * Without a configured address the former one is replaced by the placeholder.
    */
-  public function testEnsureEmptiesEmailOfExistingKeycloakUserWhenNoneIsConfigured(): void {
+  public function testEnsureReplacesEmailOfExistingKeycloakUserWhenNoneIsConfigured(): void {
     putenv(SodaScsDemoServiceAccount::PASSWORD_ENV . '=env-password');
     $this->stubExistingKeycloakUser();
-    $this->keycloakHelpers->expects($this->once())->method('updateKeycloakUserProfile')->with(self::KEYCLOAK_ID, ['email' => ''])->willReturn(TRUE);
+    $this->keycloakHelpers->expects($this->once())->method('updateKeycloakUserProfile')->with(self::KEYCLOAK_ID, ['email' => SodaScsDemoServiceAccount::PLACEHOLDER_EMAIL])->willReturn(TRUE);
     $this->keycloakHelpers->method('resetKeycloakUserPassword')->willReturn(TRUE);
     $this->nextcloudHelpers->method('ensureAccountViaOcc')->willReturn(TRUE);
 
