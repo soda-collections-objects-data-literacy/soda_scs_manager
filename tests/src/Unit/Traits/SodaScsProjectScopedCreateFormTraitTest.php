@@ -23,6 +23,7 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversMethod(SodaScsProjectScopedCreateFormTrait::class, 'applySelectedProject')]
 #[CoversMethod(SodaScsProjectScopedCreateFormTrait::class, 'exposeFormLevelErrors')]
 #[CoversMethod(SodaScsProjectScopedCreateFormTrait::class, 'addFormLevelErrorHandler')]
+#[CoversMethod(SodaScsProjectScopedCreateFormTrait::class, 'appendFormLevelErrorHandler')]
 #[Group('soda_scs_manager')]
 class SodaScsProjectScopedCreateFormTraitTest extends UnitTestCase {
 
@@ -178,13 +179,30 @@ class SodaScsProjectScopedCreateFormTraitTest extends UnitTestCase {
   }
 
   /**
-   * The handler runs after the form's own validation.
+   * The handler is registered after the build, not as a #validate list.
+   *
+   * A #validate list set in buildForm() gets ::validateForm appended by the
+   * form builder, which ran the validation twice.
    */
-  public function testHandlerIsRegisteredAfterValidateForm(): void {
+  public function testHandlerIsRegisteredAfterBuild(): void {
     $form = ['partOfProjects' => []];
     $probe = new ValidateOnlyProbe(new Request(['deferProject' => '1']));
 
     $probe->buildScope($form);
+
+    $this->assertArrayNotHasKey('#validate', $form);
+    $this->assertSame(['::appendFormLevelErrorHandler'], $form['#after_build']);
+  }
+
+  /**
+   * After the build the handler follows ::validateForm, once.
+   */
+  public function testAfterBuildAppendsHandlerOnce(): void {
+    $probe = new ValidateOnlyProbe(new Request());
+    $form = ['#validate' => ['::validateForm']];
+
+    $form = $probe->appendFormLevelErrorHandler($form, new FormState());
+    $form = $probe->appendFormLevelErrorHandler($form, new FormState());
 
     $this->assertSame(['::validateForm', '::exposeFormLevelErrors'], $form['#validate']);
   }

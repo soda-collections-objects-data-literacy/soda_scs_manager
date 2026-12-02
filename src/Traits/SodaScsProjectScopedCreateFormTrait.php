@@ -87,24 +87,43 @@ trait SodaScsProjectScopedCreateFormTrait {
     if ($error === NULL || !$this->isFetchRequest()) {
       return;
     }
+    // Added after the build, so #parents is set here: the form error
+    // handler reads it from every element.
     $form['soda_scs_form_level_error'] = [
       '#type' => 'container',
       '#weight' => -1000,
+      '#parents' => ['soda_scs_form_level_error'],
       '#attributes' => [
         'class' => ['messages', 'messages--error'],
         'role' => 'alert',
       ],
-      'message' => ['#markup' => $error],
+      'message' => [
+        '#markup' => $error,
+        '#parents' => ['soda_scs_form_level_error', 'message'],
+      ],
     ];
   }
 
   /**
    * Registers exposeFormLevelErrors() after the form's own validation.
+   *
+   * The form builder appends ::validateForm only after buildForm() returned,
+   * so the handler is added in #after_build, which runs later. Listing
+   * ::validateForm here would run the validation twice.
    */
   protected function addFormLevelErrorHandler(array &$form): void {
-    // Setting #validate keeps the form builder from adding ::validateForm.
-    $form['#validate'] = $form['#validate'] ?? ['::validateForm'];
-    $form['#validate'][] = '::exposeFormLevelErrors';
+    $form['#after_build'][] = '::appendFormLevelErrorHandler';
+  }
+
+  /**
+   * After-build callback: puts exposeFormLevelErrors() last in #validate.
+   */
+  public function appendFormLevelErrorHandler(array $form, FormStateInterface $form_state): array {
+    $form['#validate'] = $form['#validate'] ?? [];
+    if (!in_array('::exposeFormLevelErrors', $form['#validate'], TRUE)) {
+      $form['#validate'][] = '::exposeFormLevelErrors';
+    }
+    return $form;
   }
 
   /**
