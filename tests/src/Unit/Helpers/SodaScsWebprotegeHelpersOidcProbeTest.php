@@ -53,7 +53,11 @@ class SodaScsWebprotegeHelpersOidcProbeTest extends UnitTestCase {
       'no OIDC servlet' => [new Response(404), FALSE, ''],
       'server error' => [new Response(503), NULL, 'it answered HTTP 503'],
       'plain page' => [new Response(200), NULL, 'it answered HTTP 200'],
-      'not reachable' => [new ConnectException('refused', new Request('GET', 'http://webprotege:8080')), NULL, 'the request failed: refused'],
+      'not reachable' => [
+        new ConnectException('refused', new Request('GET', 'http://webprotege:8080')),
+        NULL,
+        'the request failed: refused',
+      ],
     ];
   }
 
