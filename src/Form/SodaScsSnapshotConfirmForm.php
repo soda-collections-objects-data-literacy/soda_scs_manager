@@ -271,6 +271,8 @@ class SodaScsSnapshotConfirmForm extends ConfirmFormBase {
     $snapshot = NULL;
     $snapshotMachineName = '';
     $timestamp = time();
+    // Managed files of this attempt; a later failure deletes them again.
+    $createdFileIds = [];
     try {
 
       $existingSnapshots = $this->entity->get('snapshots')->getValue();
@@ -339,6 +341,7 @@ class SodaScsSnapshotConfirmForm extends ConfirmFormBase {
         'status' => 1,
       ]);
       $file->save();
+      $createdFileIds[] = $file->id();
 
       $checksumFile = File::create([
         'uri' => 'private://' . ltrim($createBagResult->data['metadata']['relativeSha256FilePath'], '/'),
@@ -346,6 +349,7 @@ class SodaScsSnapshotConfirmForm extends ConfirmFormBase {
         'status' => 1,
       ]);
       $checksumFile->save();
+      $createdFileIds[] = $checksumFile->id();
 
       // Create the snapshot entity.
       $snapshot->set('changed', time())
@@ -410,7 +414,7 @@ class SodaScsSnapshotConfirmForm extends ConfirmFormBase {
         [],
         LogLevel::ERROR
       );
-      $this->discardFailedSnapshot($snapshot, $snapshotMachineName, $timestamp);
+      $this->discardFailedSnapshot($snapshot, $snapshotMachineName, $timestamp, $createdFileIds);
       return;
     }
   }
@@ -430,13 +434,19 @@ class SodaScsSnapshotConfirmForm extends ConfirmFormBase {
    *   The machine name of the snapshot.
    * @param int $timestamp
    *   The timestamp the attempt was started with.
+   * @param array<int|string> $createdFileIds
+   *   IDs of the managed files the attempt created.
    */
-  protected function discardFailedSnapshot(?SodaScsSnapshot $snapshot, string $snapshotMachineName, int $timestamp): void {
+  protected function discardFailedSnapshot(?SodaScsSnapshot $snapshot, string $snapshotMachineName, int $timestamp, array $createdFileIds = []): void {
     $logger = $this->loggerFactory->get('soda_scs_manager');
     try {
       if ($snapshot !== NULL && !$snapshot->isNew()) {
         $snapshot->delete();
       }
+      // Deleting the snapshot removes the files it references already; files
+      // it never got are still there.
+      $fileStorage = $this->entityTypeManager->getStorage('file');
+      $fileStorage->delete($fileStorage->loadMultiple($createdFileIds));
       $component = $this->entity instanceof SodaScsComponentInterface
         ? $this->entity
         : ($this->entity->get('includedComponents')->referencedEntities()[0] ?? NULL);

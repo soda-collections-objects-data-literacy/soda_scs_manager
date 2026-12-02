@@ -82,9 +82,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   out, the error and the log entry now include the last lines it printed,
   read before the container is removed.
   Related: [#3643131](https://www.drupal.org/project/soda_scs_manager/issues/3643131).
-- A failed snapshot no longer leaves an invisible snapshot entity and the
-  files of the attempt behind; only the directory of that attempt is
-  removed, other snapshots with the same name stay.
+- A failed snapshot no longer leaves an invisible snapshot entity, managed
+  file entries and the files of the attempt behind; only the directory of
+  that attempt is removed, other snapshots with the same name stay.
   Related: [#3643129](https://www.drupal.org/project/soda_scs_manager/issues/3643129).
 - `drush scs:check` compares the snapshot host path that helper containers
   bind with the mount of the Manager container and names the value to set
