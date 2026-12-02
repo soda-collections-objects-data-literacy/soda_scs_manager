@@ -32,12 +32,18 @@ class SodaScsProjectApplicationsControllerTest extends SodaScsKernelTestBase {
     $otherProject = $this->createTestProject();
     $inProject = ['partOfProjects' => [$project->id()]];
 
-    $this->createTestStack('soda_scs_wisski_stack', ['machineName' => 'stack-done'] + $inProject);
-    $this->createTestComponent('soda_scs_triplestore_component', ['machineName' => 'ts-done'] + $inProject);
-    $this->createTestComponent('soda_scs_wisski_component', ['machineName' => 'wisski-done'] + $inProject);
-    // createStack() keeps the bare name until all components exist.
+    $doneTriplestore = $this->createTestComponent('soda_scs_triplestore_component', ['machineName' => 'ts-done'] + $inProject);
+    $doneWisski = $this->createTestComponent('soda_scs_wisski_component', ['machineName' => 'wisski-done'] + $inProject);
+    $this->createTestStack('soda_scs_wisski_stack', [
+      'machineName' => 'stack-done',
+      'includedComponents' => [$doneTriplestore->id(), $doneWisski->id()],
+    ] + $inProject);
+    // createStack() stores the components only in its final save.
     $this->createTestStack('soda_scs_wisski_stack', ['machineName' => 'busy'] + $inProject);
     $this->createTestComponent('soda_scs_triplestore_component', ['machineName' => 'ts-busy'] + $inProject);
+    // A name typed as "stack-raw" starts with the prefix while in creation.
+    $this->createTestStack('soda_scs_wisski_stack', ['machineName' => 'stack-raw'] + $inProject);
+    $this->createTestComponent('soda_scs_triplestore_component', ['machineName' => 'ts-stack-raw'] + $inProject);
     $this->createTestComponent('soda_scs_triplestore_component', ['machineName' => 'ts-mydb'] + $inProject);
     $this->createTestComponent('soda_scs_triplestore_component', [
       'machineName' => 'ts-elsewhere',

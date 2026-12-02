@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Drupal\soda_scs_manager\Controller;
 
 use Drupal\Core\Controller\ControllerBase;
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\soda_scs_manager\Entity\SodaScsProjectInterface;
 use Drupal\soda_scs_manager\Helpers\SodaScsMachineNameHelper;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -44,7 +46,7 @@ final class SodaScsProjectApplicationsController extends ControllerBase {
         if ($machineName === '') {
           continue;
         }
-        if ($this->isStackInCreation($machineName, $application->bundle(), $entityTypeId)) {
+        if ($this->isStackInCreation($application, $entityTypeId)) {
           $namesOfStacksInCreation[] = $machineName;
           continue;
         }
@@ -56,22 +58,18 @@ final class SodaScsProjectApplicationsController extends ControllerBase {
   }
 
   /**
-   * Whether a stack still has the bare name its creation starts with.
+   * Whether a stack is saved but its creation has not finished.
    *
-   * The create action of such a bundle adds the prefix only once all its
-   * components exist (see SodaScsMachineNameHelper).
+   * Stacks that keep the bare name during their creation (see
+   * SodaScsMachineNameHelper) store their components only in the final save.
+   * The name cannot tell: a bare name may itself start with the prefix.
    */
-  private function isStackInCreation(string $machineName, string $bundle, string $entityTypeId): bool {
-    $prefixes = SodaScsMachineNameHelper::STORED_MACHINE_NAME_PREFIXES[$bundle][$entityTypeId] ?? [];
-    if (!in_array('', $prefixes, TRUE)) {
-      return FALSE;
-    }
-    foreach ($prefixes as $prefix) {
-      if ($prefix !== '' && str_starts_with($machineName, $prefix)) {
-        return FALSE;
-      }
-    }
-    return TRUE;
+  private function isStackInCreation(EntityInterface $application, string $entityTypeId): bool {
+    $prefixes = SodaScsMachineNameHelper::STORED_MACHINE_NAME_PREFIXES[$application->bundle()][$entityTypeId] ?? [];
+    return in_array('', $prefixes, TRUE)
+      && $application instanceof FieldableEntityInterface
+      && $application->hasField('includedComponents')
+      && $application->get('includedComponents')->isEmpty();
   }
 
   /**
