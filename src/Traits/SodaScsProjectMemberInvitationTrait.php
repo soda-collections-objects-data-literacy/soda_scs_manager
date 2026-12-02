@@ -73,14 +73,12 @@ trait SodaScsProjectMemberInvitationTrait {
       /** @var \Drupal\user\UserInterface|null $user */
       $user = $this->loadUserByIdentifier($userStorage, $identifier);
       if (!$user) {
-        $message = $this->isApprovedRegistrationWithoutAccount($identifier)
-          ? $this->t('"@identifier" has been approved but has not logged in yet. They can be invited after their first login.', [
-            '@identifier' => $identifier,
-          ])
-          : $this->t('User "@identifier" could not be found.', [
-            '@identifier' => $identifier,
-          ]);
-        $form_state->setErrorByName(self::INVITATION_FIELD_NAME, $message);
+        // One text for every unknown entry, so the form does not reveal
+        // whether someone registered. Approval creates the Keycloak user
+        // only; the Drupal account appears on the first SSO login.
+        $form_state->setErrorByName(self::INVITATION_FIELD_NAME, $this->t('User "@identifier" could not be found. A person whose registration was approved can be invited after their first login.', [
+          '@identifier' => $identifier,
+        ]));
         continue;
       }
 
@@ -145,29 +143,6 @@ trait SodaScsProjectMemberInvitationTrait {
     $tokens = array_map(static fn(string $value): string => trim($value), $tokens);
     $tokens = array_filter($tokens, static fn(string $value): bool => $value !== '');
     return array_values(array_unique($tokens));
-  }
-
-  /**
-   * Whether the name or e-mail belongs to an approved self-registration.
-   *
-   * Approval creates the Keycloak user only; the Drupal account appears on
-   * the first SSO login, so until then the person cannot be invited.
-   *
-   * @param string $identifier
-   *   A user name or e-mail address from the invitation field.
-   */
-  protected function isApprovedRegistrationWithoutAccount(string $identifier): bool {
-    // The three forms that use the trait have no database service of their own.
-    $database = \Drupal::database();
-    if (!$database->schema()->tableExists('keycloak_user_registration')) {
-      return FALSE;
-    }
-    $query = $database->select('keycloak_user_registration', 'r')
-      ->condition('r.status', 'approved');
-    $query->condition($query->orConditionGroup()
-      ->condition('r.username', $identifier)
-      ->condition('r.email', $identifier));
-    return (bool) $query->countQuery()->execute()->fetchField();
   }
 
   /**

@@ -69,9 +69,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   afterwards, instead of getting "Access denied". Scripts and JSON requests
   still get the 403.
   Related: [#3643140](https://www.drupal.org/project/soda_scs_manager/issues/3643140).
-- Inviting a person whose registration was approved but who has not
-  logged in yet now says so ("… has been approved but has not logged in
-  yet") instead of "could not be found".
+- When an invitation names someone who has no account, the message now
+  adds that a person whose registration was approved can be invited after
+  their first login. It is the same for every unknown name, so it does not
+  reveal who registered.
   Related: [#3643141](https://www.drupal.org/project/soda_scs_manager/issues/3643141).
 - Snapshots and restores work on a Docker host that never had the helper
   image: when Docker answers "No such image", the Manager pulls it once and

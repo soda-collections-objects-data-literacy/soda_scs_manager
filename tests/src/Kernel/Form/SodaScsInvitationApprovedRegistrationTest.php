@@ -13,7 +13,8 @@ use PHPUnit\Framework\Attributes\Group;
  * Invitations of people whose registration is approved but who never logged in.
  *
  * Issue 3643141: approval creates the Keycloak user only; the Drupal account
- * appears on the first login. The form must say so instead of "not found".
+ * appears on the first login. The form must say so, without telling who
+ * registered.
  */
 #[Group('soda_scs_manager')]
 class SodaScsInvitationApprovedRegistrationTest extends SodaScsKernelTestBase {
@@ -29,27 +30,23 @@ class SodaScsInvitationApprovedRegistrationTest extends SodaScsKernelTestBase {
   }
 
   /**
-   * An approved registration without account gets the "log in first" text.
+   * Approved, pending and unknown entries get the same text.
+   *
+   * The text explains the first login without revealing who registered.
    */
-  public function testApprovedRegistrationWithoutAccountIsExplained(): void {
+  public function testUnknownEntriesGetOneTextWithTheLoginHint(): void {
     $this->insertRegistration('newcomer', 'newcomer@example.test', 'approved');
-
-    $errors = $this->validate('newcomer@example.test');
-
-    $this->assertCount(1, $errors);
-    $this->assertStringContainsString('has been approved but has not logged in yet', (string) reset($errors));
-  }
-
-  /**
-   * A pending registration and an unknown name stay "could not be found".
-   */
-  public function testPendingOrUnknownIsNotFound(): void {
     $this->insertRegistration('waiting', 'waiting@example.test', 'pending');
 
-    foreach (['waiting', 'nobody'] as $identifier) {
+    $texts = [];
+    foreach (['newcomer@example.test', 'waiting', 'nobody'] as $identifier) {
       $errors = $this->validate($identifier);
-      $this->assertStringContainsString('could not be found', (string) reset($errors), $identifier);
+      $this->assertCount(1, $errors, $identifier);
+      $texts[] = str_replace($identifier, '…', (string) reset($errors));
     }
+
+    $this->assertCount(1, array_unique($texts));
+    $this->assertStringContainsString('can be invited after their first login', $texts[0]);
   }
 
   /**

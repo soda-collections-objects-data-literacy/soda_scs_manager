@@ -2626,10 +2626,6 @@ msgstr "Mitglieder einladen"
 msgid "Enter usernames or e-mail addresses separated by commas or new lines. Each user will receive a request they can accept or reject."
 msgstr "Geben Sie Usernamen oder E-Mail-Adressen getrennt durch Kommas oder neue Zeilen ein. Jeder User erhält eine Anfrage, die er annehmen oder ablehnen kann."
 
-#: src/Traits/SodaScsProjectMemberInvitationTrait.php:73
-msgid "User \"@identifier\" could not be found."
-msgstr "User \"@identifier\" konnte nicht gefunden werden."
-
 #: src/Traits/SodaScsProjectMemberInvitationTrait.php:80
 msgid "You cannot invite @user."
 msgstr "Sie können @user nicht einladen."
@@ -6547,5 +6543,5 @@ msgid "The connection was lost while it was being created. The server may still 
 msgstr "Die Verbindung brach während der Erstellung ab. Der Server stellt sie womöglich noch fertig: Prüfen Sie in ein paar Minuten die Projektseite, bevor Sie sie erneut hinzufügen."
 
 #: src/Traits/SodaScsProjectMemberInvitationTrait.php
-msgid "\"@identifier\" has been approved but has not logged in yet. They can be invited after their first login."
-msgstr "„@identifier“ wurde freigegeben, hat sich aber noch nicht angemeldet. Nach der ersten Anmeldung kann die Person eingeladen werden."
+msgid "User \"@identifier\" could not be found. A person whose registration was approved can be invited after their first login."
+msgstr "Nutzer „@identifier“ wurde nicht gefunden. Eine Person, deren Registrierung freigegeben wurde, kann nach ihrer ersten Anmeldung eingeladen werden."
