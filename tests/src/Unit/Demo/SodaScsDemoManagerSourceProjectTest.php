@@ -24,6 +24,7 @@ use Drupal\soda_scs_manager\Helpers\SodaScsProjectHelpers;
 use Drupal\soda_scs_manager\Helpers\SodaScsProjectNameHelpers;
 use Drupal\soda_scs_manager\Service\NextcloudProjectMountManager;
 use Drupal\soda_scs_manager\Service\SodaScsProjectProvisioner;
+use Drupal\soda_scs_manager\Service\SodaScsWisskiTeamFolderRebind;
 use Drupal\soda_scs_manager\ValueObject\SodaScsResult;
 use Drupal\Tests\UnitTestCase;
 use Drupal\user\UserInterface;
@@ -75,6 +76,16 @@ class SodaScsDemoManagerSourceProjectTest extends UnitTestCase {
   private StateInterface&MockObject $state;
 
   /**
+   * The WissKI rebind double.
+   */
+  private SodaScsWisskiTeamFolderRebind&MockObject $wisskiTeamFolderRebind;
+
+  /**
+   * The project helper double (group and Team Folder renames).
+   */
+  private SodaScsProjectHelpers&MockObject $projectHelpers;
+
+  /**
    * The configured source project id, as the read-only settings answer it.
    */
   private int $configuredSourceId = 0;
@@ -90,6 +101,10 @@ class SodaScsDemoManagerSourceProjectTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
     $this->state = $this->createMock(StateInterface::class);
+    $this->wisskiTeamFolderRebind = $this->createMock(SodaScsWisskiTeamFolderRebind::class);
+    $this->projectHelpers = $this->createMock(SodaScsProjectHelpers::class);
+    $this->projectHelpers->method('updateProjectTeamFolderLabel')->willReturn(SodaScsResult::success(data: [], message: ''));
+    $this->projectHelpers->method('updateProjectGroupAttributes')->willReturn(SodaScsResult::success(data: [], message: ''));
     $this->configuredSourceId = 0;
     $this->storedSource = NULL;
     $this->settings = $this->createMock(Config::class);
@@ -123,6 +138,27 @@ class SodaScsDemoManagerSourceProjectTest extends UnitTestCase {
 
     $this->assertTrue($result->success);
     $this->assertStringContainsString('scs_demo', $result->message);
+  }
+
+  /**
+   * Issue 3643136: renaming a project of scs_demo rebinds its WissKIs.
+   */
+  public function testRenameOfDemoAccountProjectRebindsWisskis(): void {
+    $this->wisskiTeamFolderRebind->expects($this->once())->method('rebindAfterRename')
+      ->with($this->isInstanceOf(SodaScsProjectInterface::class), 'Old name')->willReturn([]);
+
+    $result = $this->manager()->setSourceProject($this->project('scs_demo', NULL, 'Old name'));
+
+    $this->assertTrue($result->success);
+  }
+
+  /**
+   * A handover follows for another owner; it redeploys the WissKI itself.
+   */
+  public function testRenameBeforeHandoverLeavesWisskisToTheHandover(): void {
+    $this->wisskiTeamFolderRebind->expects($this->never())->method('rebindAfterRename');
+
+    $this->assertTrue($this->manager()->setSourceProject($this->project('alice', NULL, 'Old name'))->success);
   }
 
   /**
@@ -357,7 +393,7 @@ class SodaScsDemoManagerSourceProjectTest extends UnitTestCase {
       $entityTypeManager,
       $this->createMock(SodaScsDemoLabelBuilder::class),
       $this->progressHelper,
-      $this->createMock(SodaScsProjectHelpers::class),
+      $this->projectHelpers,
       $this->createMock(NextcloudProjectMountManager::class),
       $this->projectNameHelpers,
       $this->createMock(SodaScsProjectProvisioner::class),
@@ -366,6 +402,7 @@ class SodaScsDemoManagerSourceProjectTest extends UnitTestCase {
       $this->state,
       $this->createMock(SodaScsDemoTemplateBuilder::class),
       $time,
+      $this->wisskiTeamFolderRebind,
     );
     $manager->setStringTranslation($this->getStringTranslationStub());
     return $manager;

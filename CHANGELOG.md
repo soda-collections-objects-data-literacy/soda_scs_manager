@@ -92,6 +92,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `scs_demo`; Keycloak stopped such a login at "Update Account
   Information". A `.invalid` address can never receive a password reset.
   Related: [#3643139](https://www.drupal.org/project/soda_scs_manager/issues/3643139).
+- "Use as demo project" and the renames of user demo projects now point the
+  project's WissKIs at the renamed Team Folder, as the project edit form
+  does. Before, the WissKI kept the old folder path and could not start
+  again, so "Build new version" failed. When the project is handed to
+  `scs_demo` afterwards, the handover does this instead.
+  Related: [#3643136](https://www.drupal.org/project/soda_scs_manager/issues/3643136).
 
 ## [4.9.1] - 2026-11-30
 

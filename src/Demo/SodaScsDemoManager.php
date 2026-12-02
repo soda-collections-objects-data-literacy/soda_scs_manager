@@ -18,6 +18,7 @@ use Drupal\soda_scs_manager\Helpers\SodaScsProjectHelpers;
 use Drupal\soda_scs_manager\Helpers\SodaScsProjectNameHelpers;
 use Drupal\soda_scs_manager\Helpers\SodaScsProtectedAccounts;
 use Drupal\soda_scs_manager\Service\NextcloudProjectMountManager;
+use Drupal\soda_scs_manager\Service\SodaScsWisskiTeamFolderRebind;
 use Drupal\soda_scs_manager\Service\SodaScsProjectProvisioner;
 use Drupal\soda_scs_manager\ValueObject\SodaScsResult;
 use Drupal\user\UserInterface;
@@ -86,6 +87,8 @@ class SodaScsDemoManager {
     protected SodaScsDemoTemplateBuilder $templateBuilder,
     #[Autowire(service: 'datetime.time')]
     protected TimeInterface $time,
+    #[Autowire(service: 'soda_scs_manager.wisski_team_folder.rebind')]
+    protected SodaScsWisskiTeamFolderRebind $wisskiTeamFolderRebind,
   ) {}
 
   /**
@@ -345,7 +348,10 @@ class SodaScsDemoManager {
         log: FALSE,
       );
     }
-    $renameResult = $this->renameProject($project, self::SOURCE_PROJECT_LABEL);
+    // A handover to scs_demo follows unless it owns the project already; it
+    // redeploys the WissKI with the new folder path itself.
+    $handoverFollows = $project->getOwner()?->getAccountName() !== SodaScsProtectedAccounts::DEMO_ACCOUNT_NAME;
+    $renameResult = $this->renameProject($project, self::SOURCE_PROJECT_LABEL, !$handoverFollows);
     if (!$renameResult->success) {
       return $renameResult;
     }
@@ -556,8 +562,17 @@ class SodaScsDemoManager {
    * Renames a project including its Keycloak group and Team Folder.
    *
    * Mirrors the project edit form; Nextcloud conflicts keep the old name.
+   * The WissKI bind path ends with the label, so the project's WissKIs are
+   * redeployed with the renamed folder (failures are logged by the rebind).
+   *
+   * @param \Drupal\soda_scs_manager\Entity\SodaScsProjectInterface $project
+   *   The project.
+   * @param string $label
+   *   The new label.
+   * @param bool $rebindWisskis
+   *   FALSE when a following step redeploys the WissKIs anyway.
    */
-  protected function renameProject(SodaScsProjectInterface $project, string $label): SodaScsResult {
+  protected function renameProject(SodaScsProjectInterface $project, string $label, bool $rebindWisskis = TRUE): SodaScsResult {
     $previousLabel = (string) $project->label();
     if ($previousLabel === $label) {
       return SodaScsResult::success(message: '', data: []);
@@ -583,6 +598,9 @@ class SodaScsDemoManager {
     }
     if ($folderResult->success && $this->projectMountManager->needsProjectMount($project)) {
       $this->projectMountManager->ensureProjectMounted($project);
+    }
+    if ($folderResult->success && $rebindWisskis) {
+      $this->wisskiTeamFolderRebind->rebindAfterRename($project, $previousLabel);
     }
     return SodaScsResult::success(message: '', data: []);
   }
