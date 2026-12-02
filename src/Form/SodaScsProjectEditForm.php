@@ -519,14 +519,28 @@ class SodaScsProjectEditForm extends ContentEntityForm {
 
   /**
    * {@inheritdoc}
+   */
+  public function submitForm(array &$form, FormStateInterface $form_state) {
+    parent::submitForm($form, $form_state);
+    $this->keepApplicationsWithoutCheckbox($this->entity, $form);
+  }
+
+  /**
+   * Links again the applications the checkboxes do not show.
    *
    * The application checkboxes list only what the field's selection offers
    * (WissKI and SQL databases of the user). Applications the project holds
    * but the checkboxes do not show, such as a triplestore, WebProtégé or an
-   * application of another member, keep their link.
+   * application of another member, keep their link. This runs after the
+   * validation: the reference check would reject them, since the selection
+   * does not offer them.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The project built from the submitted values.
+   * @param array $form
+   *   The form, holding the checkboxes' options.
    */
-  protected function copyFormValuesToEntity(EntityInterface $entity, array $form, FormStateInterface $form_state) {
-    parent::copyFormValuesToEntity($entity, $form, $form_state);
+  protected function keepApplicationsWithoutCheckbox(EntityInterface $entity, array $form): void {
     if ($entity->isNew() || !isset($form['connectedComponents']['widget']['#options'])) {
       return;
     }
