@@ -6,6 +6,7 @@ namespace Drupal\Tests\soda_scs_manager\Unit\Plugin\QueueWorker;
 
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Database\Connection;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -43,6 +44,7 @@ use Psr\Log\LoggerInterface;
 #[CoversMethod(SodaScsDemoQueueWorker::class, 'markProjectFailed')]
 #[CoversMethod(SodaScsDemoQueueWorker::class, 'processItem')]
 #[CoversMethod(SodaScsDemoQueueWorker::class, 'transferSource')]
+#[CoversMethod(SodaScsDemoQueueWorker::class, 'keepConnectionOpenForTheJob')]
 #[Group('soda_scs_manager')]
 class SodaScsDemoQueueWorkerTest extends UnitTestCase {
 
@@ -79,6 +81,11 @@ class SodaScsDemoQueueWorkerTest extends UnitTestCase {
    * @var list<string>
    */
   private array $operationStatuses = [];
+
+  /**
+   * The mocked database connection.
+   */
+  private Connection&MockObject $database;
 
   /**
    * The mocked logger.
@@ -131,6 +138,8 @@ class SodaScsDemoQueueWorkerTest extends UnitTestCase {
     $this->createdSteps = [];
     $this->operationStatuses = [];
     $this->recordedSteps = [];
+    $this->database = $this->createMock(Connection::class);
+    $this->database->method('databaseType')->willReturn('mysql');
     $this->logger = $this->createMock(LoggerInterface::class);
     $this->project = $this->createMock(SodaScsProjectInterface::class);
     $this->provisioner = $this->createMock(SodaScsDemoProjectProvisioner::class);
@@ -538,6 +547,41 @@ class SodaScsDemoQueueWorkerTest extends UnitTestCase {
   }
 
   /**
+   * Every job keeps its connection open as long as it may hold the lock.
+   *
+   * A WissKI restore ran longer than wait_timeout; the next query failed with
+   * "MySQL server has gone away".
+   */
+  public function testJobRaisesWaitTimeoutBeforeItWorks(): void {
+    $calls = [];
+    $this->database->method('query')->willReturnCallback(function (string $query) use (&$calls) {
+      $calls[] = $query;
+      return NULL;
+    });
+    $this->provisioner->method('apply')->willReturnCallback(function () use (&$calls): void {
+      $calls[] = 'apply';
+    });
+
+    $this->createWorker()->processItem($this->provisionJob());
+
+    $this->assertSame(['SET SESSION wait_timeout = 7200', 'apply'], $calls);
+  }
+
+  /**
+   * A refused SET is logged; the job still runs.
+   */
+  public function testJobRunsWhenWaitTimeoutCannotBeRaised(): void {
+    $this->database->method('query')->willThrowException(new \RuntimeException('denied'));
+    $this->provisioner->expects($this->once())->method('apply');
+    $this->logger->expects($this->once())->method('warning')
+      ->with('Could not raise wait_timeout for the demo job: @message', ['@message' => 'denied']);
+
+    $this->createWorker()->processItem($this->provisionJob());
+
+    $this->assertSame(['running', 'completed'], $this->operationStatuses);
+  }
+
+  /**
    * The project is expected to be marked as failed exactly once.
    */
   private function expectProjectFailed(): void {
@@ -578,6 +622,7 @@ class SodaScsDemoQueueWorkerTest extends UnitTestCase {
       'soda_scs_manager_demo',
       [],
       $this->createMock(ConfigFactoryInterface::class),
+      $this->database,
       $entityTypeManager,
       $lock,
       $this->logger,

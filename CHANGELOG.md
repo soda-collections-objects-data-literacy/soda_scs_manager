@@ -104,11 +104,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Folder under the old project name.
   Related: [#3643134](https://www.drupal.org/project/soda_scs_manager/issues/3643134).
 - Renaming a project (edit form, "Use as demo project", demo projects) now
-  renames its WebProtégé project too.
+  renames its WebProtégé project too. Saving the project edit form no
+  longer unlinks applications that have no checkbox there (triplestore,
+  WebProtégé, applications of other members).
   Related: [#3643135](https://www.drupal.org/project/soda_scs_manager/issues/3643135).
 - `drush help scs:demo-import` names the `.sha256` file that must lie next
   to the archive. While a demo WissKI installs, the install check no longer
   writes an error entry for every "not finished yet".
+  A demo job whose WissKI restore runs longer than the database's
+  `wait_timeout` no longer fails with "MySQL server has gone away".
   Related: [#3643147](https://www.drupal.org/project/soda_scs_manager/issues/3643147).
 
 ## [4.9.1] - 2026-11-30

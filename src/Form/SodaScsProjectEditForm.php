@@ -8,6 +8,7 @@ use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Config\Config;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\ContentEntityForm;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -514,6 +515,36 @@ class SodaScsProjectEditForm extends ContentEntityForm {
       ? $this->projectMembershipHelpers->openInvitationRecipientIds($project)
       : [];
     $this->validateMemberInvitations($form_state, $disallowedIds, $existingMemberIds, $alreadyInvitedIds);
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * The application checkboxes list only what the field's selection offers
+   * (WissKI and SQL databases of the user). Applications the project holds
+   * but the checkboxes do not show, such as a triplestore, WebProtégé or an
+   * application of another member, keep their link.
+   */
+  protected function copyFormValuesToEntity(EntityInterface $entity, array $form, FormStateInterface $form_state) {
+    parent::copyFormValuesToEntity($entity, $form, $form_state);
+    if ($entity->isNew() || !isset($form['connectedComponents']['widget']['#options'])) {
+      return;
+    }
+    $storedProject = $this->entityTypeManager
+      ->getStorage($entity->getEntityTypeId())
+      ->loadUnchanged($entity->id());
+    if (!$storedProject instanceof SodaScsProjectInterface) {
+      return;
+    }
+    $offeredIds = array_map('strval', array_keys($form['connectedComponents']['widget']['#options']));
+    $connected = $entity->get('connectedComponents');
+    $keptIds = array_map('strval', array_column($connected->getValue(), 'target_id'));
+    foreach ($storedProject->get('connectedComponents')->getValue() as $item) {
+      $componentId = (string) $item['target_id'];
+      if (!in_array($componentId, $offeredIds, TRUE) && !in_array($componentId, $keptIds, TRUE)) {
+        $connected->appendItem(['target_id' => $componentId]);
+      }
+    }
   }
 
   /**

@@ -6,6 +6,7 @@ namespace Drupal\soda_scs_manager\Plugin\QueueWorker;
 
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
@@ -71,6 +72,7 @@ class SodaScsDemoQueueWorker extends QueueWorkerBase implements ContainerFactory
     $plugin_id,
     $plugin_definition,
     protected ConfigFactoryInterface $configFactory,
+    protected Connection $database,
     protected EntityTypeManagerInterface $entityTypeManager,
     protected LockBackendInterface $lock,
     protected LoggerInterface $logger,
@@ -93,6 +95,7 @@ class SodaScsDemoQueueWorker extends QueueWorkerBase implements ContainerFactory
       $plugin_id,
       $plugin_definition,
       $container->get('config.factory'),
+      $container->get('database'),
       $container->get('entity_type.manager'),
       $container->get('lock'),
       $container->get('logger.channel.soda_scs_manager'),
@@ -124,6 +127,7 @@ class SodaScsDemoQueueWorker extends QueueWorkerBase implements ContainerFactory
 
     $operationId = is_string($data['operationId'] ?? NULL) ? $data['operationId'] : NULL;
     try {
+      $this->keepConnectionOpenForTheJob();
       $this->setOperationStatus($operationId, 'running');
       match ($operation) {
         SodaScsDemoManager::OPERATION_BUILD_TEMPLATE => $this->buildTemplate($data, $operationId),
@@ -134,6 +138,28 @@ class SodaScsDemoQueueWorker extends QueueWorkerBase implements ContainerFactory
     }
     finally {
       $this->lock->release($lockName);
+    }
+  }
+
+  /**
+   * Keeps the database connection open while a step runs without queries.
+   *
+   * Restoring a WissKI or importing a dump is one docker exec that can take
+   * longer than the server's wait_timeout (600 s on the SCS database). MySQL
+   * then closes the idle connection, and the next query fails with "MySQL
+   * server has gone away", so the job could not even mark the project as
+   * failed. The session keeps the connection as long as a job may hold its
+   * lock.
+   */
+  protected function keepConnectionOpenForTheJob(): void {
+    if ($this->database->databaseType() !== 'mysql') {
+      return;
+    }
+    try {
+      $this->database->query('SET SESSION wait_timeout = ' . (int) self::LOCK_TIMEOUT_SECONDS);
+    }
+    catch (\Exception $e) {
+      $this->logger->warning('Could not raise wait_timeout for the demo job: @message', ['@message' => $e->getMessage()]);
     }
   }
 
