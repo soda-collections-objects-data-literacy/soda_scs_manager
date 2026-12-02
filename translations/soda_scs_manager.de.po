@@ -6545,3 +6545,7 @@ msgstr "Der Server hat keinen Grund genannt."
 #: js/createProjectWizard.js
 msgid "The connection was lost while it was being created. The server may still finish it: check the project page in a few minutes before you add it again."
 msgstr "Die Verbindung brach während der Erstellung ab. Der Server stellt sie womöglich noch fertig: Prüfen Sie in ein paar Minuten die Projektseite, bevor Sie sie erneut hinzufügen."
+
+#: src/Traits/SodaScsProjectMemberInvitationTrait.php
+msgid "\"@identifier\" has been approved but has not logged in yet. They can be invited after their first login."
+msgstr "„@identifier“ wurde freigegeben, hat sich aber noch nicht angemeldet. Nach der ersten Anmeldung kann die Person eingeladen werden."
