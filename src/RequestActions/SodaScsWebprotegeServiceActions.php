@@ -214,6 +214,49 @@ class SodaScsWebprotegeServiceActions implements SodaScsServiceRequestInterface 
   }
 
   /**
+   * Builds the request for all settings of a project (AllProjectSettings).
+   *
+   * @param string $projectId
+   *   The WebProtégé project id.
+   */
+  public function buildGetSettingsRequest(string $projectId): array {
+    $settings = $this->requireApiSettings();
+    if ($settings === NULL) {
+      return $this->missingApiKeyRequest('settings');
+    }
+    return [
+      'type' => 'settings',
+      'success' => TRUE,
+      'method' => 'GET',
+      'route' => $settings['apiBaseUrl'] . '/data/projects/' . rawurlencode($projectId) . '/settings',
+      'headers' => $this->apiHeaders($settings['apiKey']),
+    ];
+  }
+
+  /**
+   * Builds the request that stores all settings of a project.
+   *
+   * @param string $projectId
+   *   The WebProtégé project id.
+   * @param string $allProjectSettingsJson
+   *   The settings as GET returned them, changed where needed.
+   */
+  public function buildSetSettingsRequest(string $projectId, string $allProjectSettingsJson): array {
+    $settings = $this->requireApiSettings();
+    if ($settings === NULL) {
+      return $this->missingApiKeyRequest('settings');
+    }
+    return [
+      'type' => 'settings',
+      'success' => TRUE,
+      'method' => 'POST',
+      'route' => $settings['apiBaseUrl'] . '/data/projects/' . rawurlencode($projectId) . '/settings',
+      'headers' => $this->apiHeaders($settings['apiKey']),
+      'body' => $allProjectSettingsJson,
+    ];
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function buildHealthCheckRequest(array $requestParams): array {

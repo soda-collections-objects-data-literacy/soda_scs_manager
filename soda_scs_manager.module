@@ -872,10 +872,22 @@ function soda_scs_manager_soda_scs_project_delete(SodaScsProject $entity) {
 /**
  * Implements hook_ENTITY_TYPE_update() for soda_scs_project entities.
  *
- * Updates the partOfProjects field on components when a project is updated.
+ * Updates the partOfProjects field on components when a project is updated,
+ * and passes a new label on to the WebProtégé project (#3643135).
  */
 function soda_scs_manager_soda_scs_project_update(SodaScsProject $entity) {
   _soda_scs_manager_sync_project_component_relationship($entity);
+
+  $previousLabel = $entity->getOriginal()?->label();
+  if ($previousLabel !== NULL && $previousLabel !== $entity->label()) {
+    $renamed = \Drupal::service('soda_scs_manager.webprotege.helpers')->renameOntologyProject($entity);
+    if (!$renamed->success) {
+      \Drupal::logger('soda_scs_manager')->error('Project @project was renamed, but its WebProtégé project keeps the old name: @error', [
+        '@project' => $entity->id(),
+        '@error' => $renamed->error,
+      ]);
+    }
+  }
 }
 
 /**

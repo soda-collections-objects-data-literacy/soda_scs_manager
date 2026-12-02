@@ -103,6 +103,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the runner was busy is seen; the handover no longer looks for the Team
   Folder under the old project name.
   Related: [#3643134](https://www.drupal.org/project/soda_scs_manager/issues/3643134).
+- Renaming a project (edit form, "Use as demo project", demo projects) now
+  renames its WebProtégé project too.
+  Related: [#3643135](https://www.drupal.org/project/soda_scs_manager/issues/3643135).
 
 ## [4.9.1] - 2026-11-30
 

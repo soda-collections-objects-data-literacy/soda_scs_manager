@@ -637,6 +637,66 @@ class SodaScsWebprotegeHelpers {
   }
 
   /**
+   * Gives the linked WebProtégé project the project's current label.
+   *
+   * WebProtégé gets the name only at creation. Its API changes the display
+   * name only together with all project settings, so the settings are read
+   * and written back with the new name. They stay JSON objects (not PHP
+   * arrays) on the way, so empty objects are not sent as lists.
+   *
+   * @return \Drupal\soda_scs_manager\ValueObject\SodaScsResult
+   *   Success also when no project is linked or the name is already right.
+   */
+  public function renameOntologyProject(SodaScsProjectInterface $project): SodaScsResult {
+    $projectId = $this->linkedProjectId($project);
+    $label = (string) $project->label();
+    if ($projectId === NULL || $label === '') {
+      return SodaScsResult::success(data: [], message: 'No WebProtégé project is linked.');
+    }
+
+    $read = $this->webprotegeServiceActions->makeRequest(
+      $this->webprotegeServiceActions->buildGetSettingsRequest($projectId)
+    );
+    $settings = empty($read['success']) ? NULL : self::decodeSettings($read);
+    if ($settings === NULL) {
+      return SodaScsResult::failure(
+        error: 'WebProtégé settings of project ' . $projectId . ' could not be read: ' . (string) ($read['error'] ?? ''),
+        message: (string) $this->t('Could not rename the WebProtégé project of @project.', ['@project' => $label]),
+      );
+    }
+    if (($settings->projectSettings->displayName ?? NULL) === $label) {
+      return SodaScsResult::success(data: [], message: 'The WebProtégé project already has this name.');
+    }
+
+    $settings->projectSettings->displayName = $label;
+    $written = $this->webprotegeServiceActions->makeRequest(
+      $this->webprotegeServiceActions->buildSetSettingsRequest($projectId, (string) json_encode($settings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))
+    );
+    if (empty($written['success'])) {
+      return SodaScsResult::failure(
+        error: 'WebProtégé project ' . $projectId . ' could not be renamed: ' . (string) ($written['error'] ?? ''),
+        message: (string) $this->t('Could not rename the WebProtégé project of @project.', ['@project' => $label]),
+      );
+    }
+    return SodaScsResult::success(
+      data: ['webprotegeProjectId' => $projectId],
+      message: (string) $this->t('Renamed the WebProtégé project of @project.', ['@project' => $label]),
+    );
+  }
+
+  /**
+   * AllProjectSettings from a response, as objects, or NULL.
+   */
+  public static function decodeSettings(array $response): ?object {
+    $rawResponse = $response['data']['webprotegeResponse'] ?? NULL;
+    if (!is_object($rawResponse) || !method_exists($rawResponse, 'getBody')) {
+      return NULL;
+    }
+    $decoded = json_decode((string) $rawResponse->getBody());
+    return is_object($decoded) && isset($decoded->projectSettings) && is_object($decoded->projectSettings) ? $decoded : NULL;
+  }
+
+  /**
    * Lists the revisions of the linked WebProtégé project.
    *
    * A project nobody has edited has no revisions.
