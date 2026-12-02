@@ -209,6 +209,7 @@ class SodaScsSystemCheck {
     }
 
     $results = [$this->ok('snapshot_root', $group, (string) $this->t('Snapshot directory'), $root)];
+    $results[] = $this->checkSnapshotHostPath($group, $root);
     $free = @disk_free_space($root);
     $total = @disk_total_space($root);
     if ($free === FALSE || $total === FALSE || $total <= 0) {
@@ -417,6 +418,76 @@ class SodaScsSystemCheck {
     return $this->mounterClient->ping()
       ? $this->ok('service_nextcloud_mounter', $group, $title, (string) $this->t('reachable'))
       : $this->error('service_nextcloud_mounter', $group, $title, (string) $this->t('not reachable'), (string) $this->t('User Drives and project folders cannot be mounted. Check the nextcloud-mounter container and the NEXTCLOUD_MOUNTER_RC_* variables of the manager.'));
+  }
+
+  /**
+   * Checks that helper containers get the host path of the snapshot root.
+   *
+   * Helper containers bind snapshot directories through the Docker API,
+   * which needs host paths; the Manager translates its own path with
+   * snapshotHostPath. A wrong or missing value makes Docker create an empty
+   * directory on the host, and the helper works on that.
+   *
+   * @param string $group
+   *   Group label.
+   * @param string $root
+   *   The snapshot root inside this container.
+   */
+  private function checkSnapshotHostPath(string $group, string $root): SodaScsSystemCheckResult {
+    $id = 'snapshot_host_path';
+    $title = (string) $this->t('Snapshot host path');
+    $expected = $this->snapshotHelpers->convertContainerPathToHostPath($root);
+    // Docker sets the hostname of a container to its short ID.
+    $self = (string) gethostname();
+    $inspect = $self === '' ? NULL : $this->containerHelpers->inspectContainer($self);
+    if ($inspect === NULL || !$inspect->success) {
+      return $this->warning($id, $group, $title, (string) $this->t('not checked'), (string) $this->t('The Manager could not inspect its own container (@host) through Portainer, so the snapshot host path (now @path) was not compared with the mount.', [
+        '@host' => $self,
+        '@path' => $expected,
+      ]));
+    }
+
+    $actual = self::hostPathOfMountedPath($inspect->data[$self]['Mounts'] ?? [], $root);
+    if ($actual === NULL) {
+      return $this->error($id, $group, $title, (string) $this->t('not mounted'), (string) $this->t('@path is not on a mount of the Manager container, so helper containers cannot reach snapshots. Mount it from the host.', ['@path' => $root]));
+    }
+    if ($actual !== $expected) {
+      return $this->error($id, $group, $title, (string) $this->t('wrong'), (string) $this->t('Helper containers would bind @expected, but the snapshots are in @actual on the host. Set snapshotHostPath to @actual (drush cset soda_scs_manager.settings snapshotHostPath @actual).', [
+        '@expected' => $expected,
+        '@actual' => $actual,
+      ]));
+    }
+    return $this->ok($id, $group, $title, $actual);
+  }
+
+  /**
+   * The host path of a container path, from the container's mounts.
+   *
+   * @param array<int, array<string, mixed>> $mounts
+   *   The Mounts of a Docker inspect answer.
+   * @param string $containerPath
+   *   A path inside the container.
+   *
+   * @return string|null
+   *   The host path, or NULL when no mount contains the path.
+   */
+  public static function hostPathOfMountedPath(array $mounts, string $containerPath): ?string {
+    $best = NULL;
+    foreach ($mounts as $mount) {
+      $destination = rtrim((string) ($mount['Destination'] ?? ''), '/');
+      if ($destination === '' || ($containerPath !== $destination && !str_starts_with($containerPath, $destination . '/'))) {
+        continue;
+      }
+      // The deepest mount wins, as in the container's view.
+      if ($best === NULL || strlen($destination) > strlen(rtrim((string) $best['Destination'], '/'))) {
+        $best = $mount;
+      }
+    }
+    if ($best === NULL) {
+      return NULL;
+    }
+    $destination = rtrim((string) $best['Destination'], '/');
+    return rtrim((string) $best['Source'], '/') . substr($containerPath, strlen($destination));
   }
 
   /**
