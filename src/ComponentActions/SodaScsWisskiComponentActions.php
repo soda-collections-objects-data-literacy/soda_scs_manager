@@ -1622,7 +1622,7 @@ class SodaScsWisskiComponentActions implements SodaScsComponentActionsInterface 
       $createSnapshotContainerRunCommandRequestParams = [
         'name' => $snapshotContainerName,
         'volumes' => NULL,
-        'image' => 'alpine:latest',
+        'image' => SodaScsContainerHelpers::HELPER_IMAGE,
         'user' => SodaScsSnapshotHelpers::SNAPSHOT_VOLUME_ARCHIVE_DOCKER_USER,
         'cmd' => [
           'sh',
@@ -2341,7 +2341,7 @@ class SodaScsWisskiComponentActions implements SodaScsComponentActionsInterface 
       // Create a short-lived container to back up the current volumes.
       $rollbackContainerCreateRequestParams = [
         'name' => $rollbackContainerName,
-        'image' => 'alpine:latest',
+        'image' => SodaScsContainerHelpers::HELPER_IMAGE,
         'user' => SodaScsSnapshotHelpers::SNAPSHOT_VOLUME_ARCHIVE_DOCKER_USER,
         'cmd' => ['sh', '-c', $this->buildWisskiRollbackArchiveCommand(basename($rollbackTarPath))],
         'hostConfig' => [

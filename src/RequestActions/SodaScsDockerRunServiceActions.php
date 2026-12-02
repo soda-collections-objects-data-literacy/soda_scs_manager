@@ -37,6 +37,11 @@ class SodaScsDockerRunServiceActions implements SodaScsRunRequestInterface {
   use StringTranslationTrait;
 
   /**
+   * Seconds a pull of a helper image may take.
+   */
+  private const IMAGE_PULL_TIMEOUT_SECONDS = 300;
+
+  /**
    * The database.
    *
    * @var \Drupal\Core\Database\Connection
@@ -176,6 +181,35 @@ class SodaScsDockerRunServiceActions implements SodaScsRunRequestInterface {
    *   The response array.
    */
   public function makeRequest($request): array {
+    $response = $this->sendRequest($request);
+    if ($response['success'] || empty($request['image']) || !self::isMissingImageError($response)) {
+      return $response;
+    }
+    // containers/create never pulls; a fresh host lacks the helper image.
+    $pull = $this->sendRequest($this->buildImagePullRequest((string) $request['image']));
+    $pullError = $pull['success'] ? self::pullStreamError($pull) : $pull['error'];
+    if ($pullError !== NULL) {
+      $this->loggerFactory->get('soda_scs_manager')->error('Could not pull the image @image for a helper container: @error', [
+        '@image' => $request['image'],
+        '@error' => $pullError,
+      ]);
+      $response['error'] = 'The image ' . $request['image'] . ' is missing and could not be pulled (' . $pullError . '). ' . $response['error'];
+      return $response;
+    }
+    $this->loggerFactory->get('soda_scs_manager')->notice('Pulled the image @image for helper containers.', ['@image' => $request['image']]);
+    return $this->sendRequest($request);
+  }
+
+  /**
+   * Sends a request and wraps the answer or the failure.
+   *
+   * @param array $request
+   *   The request array.
+   *
+   * @return array
+   *   The response array.
+   */
+  protected function sendRequest(array $request): array {
     // Assemble requestParams.
     $requestParams['headers'] = $request['headers'];
     if (isset($request['body'])) {
@@ -341,6 +375,8 @@ class SodaScsDockerRunServiceActions implements SodaScsRunRequestInterface {
       ],
       'query' => !empty($query) ? $query : NULL,
       'body' => json_encode($containerConfig),
+      // Not sent; makeRequest() pulls it when Docker does not have it.
+      'image' => $requestParams['image'],
     ];
   }
 
@@ -482,6 +518,84 @@ class SodaScsDockerRunServiceActions implements SodaScsRunRequestInterface {
         'X-API-Key' => $portainerServiceSettings['authenticationToken'],
       ],
     ];
+  }
+
+  /**
+   * Builds the Docker API request that pulls an image.
+   *
+   * @param string $image
+   *   Image reference, e.g. alpine:latest or registry:5000/name:tag.
+   *
+   * @return array
+   *   The pull request.
+   */
+  public function buildImagePullRequest(string $image): array {
+    $portainerServiceSettings = $this->sodaScsServiceHelpers->initPortainerServiceSettings();
+    $dockerApiSettings = $this->sodaScsServiceHelpers->initDockerApiSettings();
+    [$name, $tag] = self::splitImageReference($image);
+
+    // https://portainer.example.com/api/endpoints/{endpointId}/docker/images/create.
+    $route = $portainerServiceSettings['host']
+      . $portainerServiceSettings['baseUrl']
+      . str_replace('{endpointId}', (string) $portainerServiceSettings['endpointId'], $dockerApiSettings['baseUrl'])
+      . '/images/create';
+
+    return [
+      'method' => 'POST',
+      'route' => $route,
+      'headers' => [
+        'Accept' => 'application/json',
+        'X-API-Key' => $portainerServiceSettings['authenticationToken'],
+      ],
+      'query' => ['fromImage' => $name, 'tag' => $tag],
+      'timeout' => self::IMAGE_PULL_TIMEOUT_SECONDS,
+    ];
+  }
+
+  /**
+   * Splits an image reference into name and tag (default "latest").
+   *
+   * A colon before the last slash belongs to a registry port.
+   *
+   * @return array{0: string, 1: string}
+   *   Name and tag.
+   */
+  public static function splitImageReference(string $image): array {
+    $image = (string) preg_replace('/@.*$/', '', $image);
+    $colon = strrpos($image, ':');
+    if ($colon === FALSE || $colon < (int) strrpos($image, '/')) {
+      return [$image, 'latest'];
+    }
+    return [substr($image, 0, $colon), substr($image, $colon + 1)];
+  }
+
+  /**
+   * Whether a failed containers/create says the image is not on the host.
+   */
+  public static function isMissingImageError(array $response): bool {
+    return (int) ($response['statusCode'] ?? 0) === 404
+      && str_contains((string) ($response['error'] ?? ''), 'No such image');
+  }
+
+  /**
+   * The error a successful (200) pull reports inside its progress stream.
+   *
+   * Docker answers images/create with 200 and streams JSON lines; a failed
+   * pull ends with a line {"error": "…"}.
+   *
+   * @return string|null
+   *   The error, or NULL when the pull finished.
+   */
+  public static function pullStreamError(array $response): ?string {
+    $body = $response['data']['portainerResponse'] ?? NULL;
+    $text = is_object($body) && method_exists($body, 'getBody') ? (string) $body->getBody() : '';
+    foreach (preg_split('/\R/', $text) ?: [] as $line) {
+      $message = json_decode($line, TRUE);
+      if (is_array($message) && !empty($message['error'])) {
+        return (string) $message['error'];
+      }
+    }
+    return NULL;
   }
 
   /**

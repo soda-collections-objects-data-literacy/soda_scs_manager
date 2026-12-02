@@ -70,6 +70,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   logged in yet now says so ("… has been approved but has not logged in
   yet") instead of "could not be found".
   Related: [#3643141](https://www.drupal.org/project/soda_scs_manager/issues/3643141).
+- Snapshots and restores work on a Docker host that never had the helper
+  image: when Docker answers "No such image", the Manager pulls it once and
+  tries again. A failed pull is logged with its cause. The image name is
+  one constant now (`SodaScsContainerHelpers::HELPER_IMAGE`).
+  Related: [#3643130](https://www.drupal.org/project/soda_scs_manager/issues/3643130).
 
 ## [4.9.1] - 2026-11-30
 

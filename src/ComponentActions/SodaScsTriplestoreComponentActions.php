@@ -19,6 +19,7 @@ use Drupal\Core\Utility\Error;
 use Drupal\soda_scs_manager\Entity\SodaScsComponentInterface;
 use Drupal\soda_scs_manager\Entity\SodaScsSnapshotInterface;
 use Drupal\soda_scs_manager\Exception\SodaScsComponentActionsException;
+use Drupal\soda_scs_manager\Helpers\SodaScsContainerHelpers;
 use Drupal\soda_scs_manager\Helpers\SodaScsKeycloakHelpers;
 use Drupal\soda_scs_manager\Helpers\SodaScsOpenGdbHelpers;
 use Drupal\soda_scs_manager\Helpers\SodaScsProjectHelpers;
@@ -439,7 +440,7 @@ class SodaScsTriplestoreComponentActions implements SodaScsComponentActionsInter
       $createContainerRequest = $this->sodaScsDockerRunServiceActions->buildCreateRequest([
         'name' => $containerName,
         'volumes' => NULL,
-        'image' => 'alpine:latest',
+        'image' => SodaScsContainerHelpers::HELPER_IMAGE,
         'user' => SodaScsSnapshotHelpers::snapshotDockerRunUser(),
         'cmd' => [
           'sh',

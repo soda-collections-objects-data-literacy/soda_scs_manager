@@ -587,7 +587,7 @@ class SodaScsSqlComponentActions implements SodaScsComponentActionsInterface {
       $createContainerRequest = $this->sodaScsDockerRunServiceActions->buildCreateRequest([
         'name' => $containerName,
         'volumes' => NULL,
-        'image' => 'alpine:latest',
+        'image' => SodaScsContainerHelpers::HELPER_IMAGE,
         'user' => SodaScsSnapshotHelpers::snapshotDockerRunUser(),
         'cmd' => [
           'sh',

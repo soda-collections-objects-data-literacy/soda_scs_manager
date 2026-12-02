@@ -618,7 +618,7 @@ class SodaScsSnapshotHelpers {
       $requestParams = [
         'name' => 'snapshot--' . $this->generateRandomSuffix() . '--' . $snapshotMachineName . '--bag',
         'volumes' => NULL,
-        'image' => 'alpine:latest',
+        'image' => SodaScsContainerHelpers::HELPER_IMAGE,
         'user' => self::snapshotDockerRunUser(),
         'cmd' => [
           'sh',

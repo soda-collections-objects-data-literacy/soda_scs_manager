@@ -25,6 +25,13 @@ class SodaScsContainerHelpers {
   use MessengerTrait;
   use StringTranslationTrait;
 
+  /**
+   * Image of the short-lived helper containers (snapshots, restores).
+   *
+   * Pulled on first use when the Docker host does not have it.
+   */
+  public const HELPER_IMAGE = 'alpine:latest';
+
 
   /**
    * The logger factory.
@@ -950,7 +957,7 @@ class SodaScsContainerHelpers {
     array $cmd,
     array $binds,
     int $timeoutSeconds = 1800,
-    string $image = 'alpine:latest',
+    string $image = self::HELPER_IMAGE,
     string $user = '0:0',
   ): SodaScsResult {
     $createResponse = $this->sodaScsDockerRunServiceActions->makeRequest(
