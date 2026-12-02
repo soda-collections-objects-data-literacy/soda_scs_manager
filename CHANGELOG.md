@@ -40,6 +40,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   application cannot be created, the wizard still creates the others and
   names the reason for each one that failed.
   Related: [#3643126](https://www.drupal.org/project/soda_scs_manager/issues/3643126).
+- When the connection drops while the wizard creates an application (a
+  WissKI takes long), the wizard asks the server whether the application
+  exists before it reports it as not created. If it is not there yet, the
+  wizard says the server may still finish it and asks the user to check the
+  project page instead of adding it again.
+  Related: [#3643128](https://www.drupal.org/project/soda_scs_manager/issues/3643128).
 
 ## [4.9.1] - 2026-11-30
 

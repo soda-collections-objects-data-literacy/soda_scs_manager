@@ -579,6 +579,20 @@ soda_scs_manager.project_check_name:
   options:
     no_cache: TRUE
 
+soda_scs_manager.project_applications_json:
+  path: '/soda-scs-manager/project/{soda_scs_project}/applications.json'
+  defaults:
+    _controller: '\Drupal\soda_scs_manager\Controller\SodaScsProjectApplicationsController::machineNames'
+    _title: 'Project applications'
+  requirements:
+    _entity_access: 'soda_scs_project.view'
+  methods: [GET]
+  options:
+    parameters:
+      soda_scs_project:
+        type: entity:soda_scs_project
+    no_cache: TRUE
+
 soda_scs_manager.demo_project_create:
   path: '/soda-scs-manager/demo-project/create'
   defaults:

@@ -893,6 +893,41 @@
           createQueuedApps(index + 1);
         }
 
+        /**
+         * Decides what a dropped request means for the application.
+         *
+         * Creating a WissKI runs long; when the browser drops the request,
+         * the server may finish it anyway. The application counts as created
+         * when the project already lists its machine name; otherwise the
+         * user is told to check the project page, since the server may still
+         * be working on it.
+         */
+        function continueAfterLostConnection(index, formEl) {
+          var machineInput = formEl.querySelector('[name="machineName[0][value]"]');
+          var machineName = machineInput ? String(machineInput.value || '').trim() : '';
+          var lostMessage = Drupal.t('The connection was lost while it was being created. The server may still finish it: check the project page in a few minutes before you add it again.');
+          if (!machineName || !state.projectId) {
+            failApp(index, lostMessage);
+            return;
+          }
+          fetch(Drupal.url('soda-scs-manager/project/' + encodeURIComponent(state.projectId) + '/applications.json'), {
+            credentials: 'same-origin',
+          }).then(function (response) {
+            if (!response.ok) {
+              throw new Error('HTTP ' + response.status);
+            }
+            return response.json();
+          }).then(function (data) {
+            if ((data.machineNames || []).indexOf(machineName) !== -1) {
+              createQueuedApps(index + 1);
+              return;
+            }
+            failApp(index, lostMessage);
+          }).catch(function () {
+            failApp(index, lostMessage);
+          });
+        }
+
         function showAppFailures() {
           var reasons = state.appFailures.map(function (failure) {
             return failure.label + ': ' + failure.detail;
@@ -950,7 +985,7 @@
               }
               createQueuedApps(index + 1);
             }).catch(function () {
-              failApp(index, Drupal.t('The request failed.'));
+              continueAfterLostConnection(index, formEl);
             });
           });
         }
