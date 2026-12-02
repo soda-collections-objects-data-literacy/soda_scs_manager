@@ -14,6 +14,7 @@ use Drupal\Core\Url;
 use Drupal\Core\Utility\Error;
 use Drupal\file\Entity\File;
 use Drupal\soda_scs_manager\ComponentActions\SodaScsComponentActionsInterface;
+use Drupal\soda_scs_manager\Entity\SodaScsComponentInterface;
 use Drupal\soda_scs_manager\Entity\SodaScsSnapshot;
 use Drupal\soda_scs_manager\Helpers\SodaScsContainerHelpers;
 use Drupal\soda_scs_manager\Helpers\SodaScsHelpers;
@@ -267,6 +268,9 @@ class SodaScsSnapshotConfirmForm extends ConfirmFormBase {
     // Set the redirect URL correctly.
     $cancelUrl = $this->getCancelUrl();
     $form_state->setRedirectUrl($cancelUrl);
+    $snapshot = NULL;
+    $snapshotMachineName = '';
+    $timestamp = time();
     try {
 
       $existingSnapshots = $this->entity->get('snapshots')->getValue();
@@ -287,23 +291,24 @@ class SodaScsSnapshotConfirmForm extends ConfirmFormBase {
 
       switch ($this->entity->bundle()) {
         case 'soda_scs_sql_component':
-          $createSnapshotResult = $this->sodaScsSqlComponentActions->createSnapshot($this->entity, $snapshotMachineName, time());
+          $createSnapshotResult = $this->sodaScsSqlComponentActions->createSnapshot($this->entity, $snapshotMachineName, $timestamp);
           break;
 
         case 'soda_scs_triplestore_component':
-          $createSnapshotResult = $this->sodaScsTripleStoreComponentActions->createSnapshot($this->entity, $snapshotMachineName, time());
+          $createSnapshotResult = $this->sodaScsTripleStoreComponentActions->createSnapshot($this->entity, $snapshotMachineName, $timestamp);
           break;
 
         case 'soda_scs_wisski_component':
-          $createSnapshotResult = $this->sodaScsWisskiComponentActions->createSnapshot($this->entity, $snapshotMachineName, time());
+          $createSnapshotResult = $this->sodaScsWisskiComponentActions->createSnapshot($this->entity, $snapshotMachineName, $timestamp);
           break;
 
         case 'soda_scs_wisski_stack':
-          $createSnapshotResult = $this->sodaScsWisskiStackActions->createSnapshot($this->entity, $snapshotMachineName, time());
+          $createSnapshotResult = $this->sodaScsWisskiStackActions->createSnapshot($this->entity, $snapshotMachineName, $timestamp);
           break;
 
         default:
           $this->messenger()->addError($this->t('Failed to create snapshot. Unknown component type.'));
+          $this->discardFailedSnapshot($snapshot, $snapshotMachineName, $timestamp);
           return;
       }
 
@@ -317,6 +322,7 @@ class SodaScsSnapshotConfirmForm extends ConfirmFormBase {
           [],
           LogLevel::ERROR
         );
+        $this->discardFailedSnapshot($snapshot, $snapshotMachineName, $timestamp);
         return;
       }
 
@@ -404,7 +410,56 @@ class SodaScsSnapshotConfirmForm extends ConfirmFormBase {
         [],
         LogLevel::ERROR
       );
+      $this->discardFailedSnapshot($snapshot, $snapshotMachineName, $timestamp);
       return;
+    }
+  }
+
+  /**
+   * Removes what a failed snapshot attempt left behind.
+   *
+   * The entity is saved before the snapshot runs and the dumps are written
+   * on the way; neither is listed anywhere once the attempt fails. Only the
+   * directory of this attempt (…/<date>/<timestamp>) is removed, so other
+   * snapshots with the same label stay. Cleanup problems are logged; the
+   * user already got the failure message.
+   *
+   * @param \Drupal\soda_scs_manager\Entity\SodaScsSnapshot|null $snapshot
+   *   The snapshot entity, NULL when the attempt failed before it existed.
+   * @param string $snapshotMachineName
+   *   The machine name of the snapshot.
+   * @param int $timestamp
+   *   The timestamp the attempt was started with.
+   */
+  protected function discardFailedSnapshot(?SodaScsSnapshot $snapshot, string $snapshotMachineName, int $timestamp): void {
+    $logger = $this->loggerFactory->get('soda_scs_manager');
+    try {
+      if ($snapshot !== NULL && !$snapshot->isNew()) {
+        $snapshot->delete();
+      }
+      $component = $this->entity instanceof SodaScsComponentInterface
+        ? $this->entity
+        : ($this->entity->get('includedComponents')->referencedEntities()[0] ?? NULL);
+      if ($snapshotMachineName === '' || !$component instanceof SodaScsComponentInterface) {
+        return;
+      }
+      $paths = $this->sodaScsSnapshotHelpers->constructSnapshotPaths($component, $snapshotMachineName, (string) $timestamp);
+      if (is_dir($paths['backupPath'])) {
+        $this->sodaScsSnapshotHelpers->deleteSnapshotDirectory($paths['backupPath']);
+      }
+      // The date and label directories go too when this attempt was their
+      // only content; rmdir() leaves directories with other snapshots.
+      foreach ([dirname($paths['backupPath']), $paths['snapshotDirectory']] as $parent) {
+        if (is_dir($parent)) {
+          @rmdir($parent);
+        }
+      }
+    }
+    catch (\Throwable $e) {
+      $logger->warning('Could not remove what the failed snapshot @name left behind: @error', [
+        '@name' => $snapshotMachineName,
+        '@error' => $e->getMessage(),
+      ]);
     }
   }
 
