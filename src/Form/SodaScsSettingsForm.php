@@ -204,7 +204,7 @@ class SodaScsSettingsForm extends ConfigFormBase {
       '#type' => 'textfield',
       '#title' => $this->t('Management host'),
       '#default_value' => $this->config('soda_scs_manager.settings')->get('dbManagementHost'),
-      '#description' => $this->t('The phpMyAdmin/DBMS host (SCS_DBMS_DOMAIN), e.g. dbms.scs.example.com.'),
+      '#description' => $this->t('The phpMyAdmin/DBMS URL with scheme (SCS_DBMS_DOMAIN), e.g. https://dbms.scs.example.com. A value without scheme gets https://.'),
     ];
 
     // Jupyter settings tab.
@@ -339,7 +339,7 @@ class SodaScsSettingsForm extends ConfigFormBase {
       '#type' => 'textfield',
       '#title' => $this->t('Read one URL'),
       '#default_value' => $this->config('soda_scs_manager.settings')->get('keycloak')['keycloakTabs']['routes']['fields']['clients']['fields']['crud']['fields']['readOneUrl'] ?? '',
-      '#description' => $this->t('The read one URL, like /{clientId}.'),
+      '#description' => $this->t('The read one URL, like /{clientUuid} (the internal id of the client, not its client ID).'),
     ];
 
     $form['keycloak']['keycloakTabs']['routes']['fields']['clients']['fields']['crud']['fields']['readAllUrl'] = [
@@ -353,14 +353,14 @@ class SodaScsSettingsForm extends ConfigFormBase {
       '#type' => 'textfield',
       '#title' => $this->t('Update URL'),
       '#default_value' => $this->config('soda_scs_manager.settings')->get('keycloak')['keycloakTabs']['routes']['fields']['clients']['fields']['crud']['fields']['updateUrl'] ?? '',
-      '#description' => $this->t('The update URL, like /{clientId}.'),
+      '#description' => $this->t('The update URL, like /{clientUuid} (the internal id of the client, not its client ID).'),
     ];
 
     $form['keycloak']['keycloakTabs']['routes']['fields']['clients']['fields']['crud']['fields']['deleteUrl'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Delete URL'),
       '#default_value' => $this->config('soda_scs_manager.settings')->get('keycloak')['keycloakTabs']['routes']['fields']['clients']['fields']['crud']['fields']['deleteUrl'] ?? '',
-      '#description' => $this->t('The delete URL, like /{clientId}.'),
+      '#description' => $this->t('The delete URL, like /{clientUuid} (the internal id of the client, not its client ID).'),
     ];
 
     $form['keycloak']['keycloakTabs']['routes']['fields']['clients']['fields']['healthCheck']['fields']['url'] = [
@@ -744,7 +744,7 @@ class SodaScsSettingsForm extends ConfigFormBase {
       '#type' => 'textfield',
       '#title' => $this->t('Create user route'),
       '#default_value' => $this->config('soda_scs_manager.settings')->get('triplestore')['routes']['users']['crud']['createUrl'] ?? '',
-      '#description' => $this->t('The create route, like /.'),
+      '#description' => $this->t('The create route, like /{userId}.'),
     ];
 
     $form['triplestore']['routes']['users']['crud']['readOneUrl'] = [
@@ -812,7 +812,7 @@ class SodaScsSettingsForm extends ConfigFormBase {
       '#type' => 'textfield',
       '#title' => $this->t('Authentification token URL'),
       '#default_value' => $this->config('soda_scs_manager.settings')->get('triplestore')['routes']['misc']['token']['tokenUrl'] ?? '',
-      '#description' => $this->t('The authentification token URL, like /api-token-auth/{userId}.'),
+      '#description' => $this->t('The authentication token URL, like /api-token-auth/.'),
     ];
 
     // Portainer settings tab.
@@ -903,7 +903,7 @@ class SodaScsSettingsForm extends ConfigFormBase {
       '#type' => 'textfield',
       '#title' => $this->t('Base route'),
       '#default_value' => $this->config('soda_scs_manager.settings')->get('portainer')['routes']['endpoints']['dockerApi']['baseUrl'] ?? '',
-      '#description' => $this->t('The base URL, like "/docker".'),
+      '#description' => $this->t('The base URL, like "/{endpointId}/docker".'),
     ];
 
     // Docker exec routes.
@@ -1089,7 +1089,7 @@ class SodaScsSettingsForm extends ConfigFormBase {
       '#type' => 'textfield',
       '#title' => $this->t('Base route'),
       '#default_value' => $this->config('soda_scs_manager.settings')->get('portainer')['routes']['stacks']['baseUrl'] ?? '',
-      '#description' => $this->t('The base URL, like "/stacks".'),
+      '#description' => $this->t('The base URL, like "/api/stacks".'),
     ];
 
     $form['portainer']['routes']['stacks']['crud'] = [
@@ -1101,7 +1101,7 @@ class SodaScsSettingsForm extends ConfigFormBase {
       '#type' => 'textfield',
       '#title' => $this->t('Create route'),
       '#default_value' => $this->config('soda_scs_manager.settings')->get('portainer')['routes']['stacks']['crud']['createUrl'] ?? '',
-      '#description' => $this->t('The create route, like "/".'),
+      '#description' => $this->t('The create route, like "/create/standalone/repository".'),
     ];
 
     $form['portainer']['routes']['stacks']['crud']['readOneUrl'] = [

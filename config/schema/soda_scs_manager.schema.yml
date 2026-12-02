@@ -45,7 +45,7 @@ soda_scs_manager.settings:
     dbManagementHost:
       type: string
       label: 'Management host'
-      description: 'The phpMyAdmin/DBMS host (SCS_DBMS_DOMAIN), e.g. dbms.scs.example.com.'
+      description: 'The phpMyAdmin/DBMS URL with scheme (SCS_DBMS_DOMAIN), e.g. https://dbms.scs.example.com. A value without scheme gets https://.'
     jupyterhub:
       type: mapping
       label: 'JupyterHub settings'
@@ -105,7 +105,7 @@ soda_scs_manager.settings:
                     readOneUrl:
                       type: string
                       label: 'Read one URL'
-                      description: 'The read one URL, like /{clientId}.'
+                      description: 'The read one URL, like /{clientUuid} (the internal id of the client, not its client ID).'
                     readAllUrl:
                       type: string
                       label: 'Read all URL'
@@ -113,11 +113,11 @@ soda_scs_manager.settings:
                     updateUrl:
                       type: string
                       label: 'Update URL'
-                      description: 'The update URL, like /{clientId}.'
+                      description: 'The update URL, like /{clientUuid} (the internal id of the client, not its client ID).'
                     deleteUrl:
                       type: string
                       label: 'Delete URL'
-                      description: 'The delete URL, like /{clientId}.'
+                      description: 'The delete URL, like /{clientUuid} (the internal id of the client, not its client ID).'
                 healthCheck:
                   type: mapping
                   label: 'Health check'
@@ -337,7 +337,7 @@ soda_scs_manager.settings:
                     createUrl:
                       type: string
                       label: 'Create user route'
-                      description: 'The create route, like /.'
+                      description: 'The create route, like /{userId}.'
                     readOneUrl:
                       type: string
                       label: 'Read one user route'
@@ -373,7 +373,7 @@ soda_scs_manager.settings:
                     tokenUrl:
                       type: string
                       label: 'Authentification token URL'
-                      description: 'The authentification token URL, like /api-token-auth/{userId}.'
+                      description: 'The authentication token URL, like /api-token-auth/.'
     portainer:
       type: mapping
       label: 'Portainer settings'
@@ -425,7 +425,7 @@ soda_scs_manager.settings:
                     baseUrl:
                       type: string
                       label: 'Base route'
-                      description: 'The base URL, like "/docker".'
+                      description: 'The base URL, like "/{endpointId}/docker".'
                     exec:
                       type: mapping
                       label: 'Docker exec routes'
@@ -533,7 +533,7 @@ soda_scs_manager.settings:
                 baseUrl:
                   type: string
                   label: 'Base route'
-                  description: 'The base URL, like "/stacks".'
+                  description: 'The base URL, like "/api/stacks".'
                 crud:
                   type: mapping
                   label: 'Portainer Stack CRUD routes'
@@ -541,7 +541,7 @@ soda_scs_manager.settings:
                     createUrl:
                       type: string
                       label: 'Create route'
-                      description: 'The create route, like "/".'
+                      description: 'The create route, like "/create/standalone/repository".'
                     readOneUrl:
                       type: string
                       label: 'Read one route'

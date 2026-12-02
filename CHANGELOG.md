@@ -46,6 +46,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   wizard says the server may still finish it and asks the user to check the
   project page instead of adding it again.
   Related: [#3643128](https://www.drupal.org/project/soda_scs_manager/issues/3643128).
+- The settings form and the config schema give the route examples the code
+  really uses: Keycloak clients `/{clientUuid}`, OpenGDB user creation
+  `/{userId}` and token `/api-token-auth/`, Docker API
+  `/{endpointId}/docker`, Portainer stacks `/api/stacks` and
+  `/create/standalone/repository`. New installs get these routes as
+  defaults. A DBMS management host without scheme gets `https://`, so
+  "Open" on a database no longer leads to a 404.
+  Related: [#3643137](https://www.drupal.org/project/soda_scs_manager/issues/3643137).
 
 ## [4.9.1] - 2026-11-30
 

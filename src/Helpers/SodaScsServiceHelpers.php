@@ -662,7 +662,11 @@ class SodaScsServiceHelpers {
 
     switch ($bundle) {
       case 'soda_scs_sql_component':
-        $url = $databaseSettings['managementHost'];
+        $url = (string) $databaseSettings['managementHost'];
+        // A bare host would be a relative redirect target.
+        if ($url !== '' && !preg_match('#^https?://#i', $url)) {
+          $url = 'https://' . $url;
+        }
         $loginUrl = rtrim($url, '/') . '/';
         return ['url' => $url, 'loginUrl' => $loginUrl];
 

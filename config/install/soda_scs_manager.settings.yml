@@ -22,3 +22,36 @@ nextcloud:
     # Create Drive app passwords with the user's Keycloak token (Nextcloud
     # user_oidc Bearer validation); FALSE = Login Flow v2 popup only.
     useBearerToken: true
+
+# Routes the code builds requests from (Keycloak 26, Portainer 2.x, the
+# OpenGDB proxy). Hosts, credentials and the other routes are site settings.
+keycloak:
+  keycloakTabs:
+    routes:
+      fields:
+        clients:
+          fields:
+            crud:
+              fields:
+                readOneUrl: '/{clientUuid}'
+                updateUrl: '/{clientUuid}'
+                deleteUrl: '/{clientUuid}'
+
+triplestore:
+  routes:
+    users:
+      crud:
+        createUrl: '/{userId}'
+    misc:
+      token:
+        tokenUrl: '/api-token-auth/'
+
+portainer:
+  routes:
+    endpoints:
+      dockerApi:
+        baseUrl: '/{endpointId}/docker'
+    stacks:
+      baseUrl: '/api/stacks'
+      crud:
+        createUrl: '/create/standalone/repository'

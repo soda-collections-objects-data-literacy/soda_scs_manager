@@ -1560,8 +1560,8 @@ msgid "Management host"
 msgstr "Verwaltungs-Host"
 
 #: src/Form/SodaScsSettingsForm.php:176 config/schema/soda_scs_manager.schema.yml:0
-msgid "The phpMyAdmin/DBMS host (SCS_DBMS_DOMAIN), e.g. dbms.scs.sammlungen.io."
-msgstr "Der phpMyAdmin-/DBMS-Host (SCS_DBMS_DOMAIN), z. B. dbms.scs.sammlungen.io."
+msgid "The phpMyAdmin/DBMS URL with scheme (SCS_DBMS_DOMAIN), e.g. https://dbms.scs.example.com. A value without scheme gets https://."
+msgstr "Die phpMyAdmin-/DBMS-URL mit Schema (SCS_DBMS_DOMAIN), z. B. https://dbms.scs.example.com. Ein Wert ohne Schema bekommt https://."
 
 #: src/Form/SodaScsSettingsForm.php:139;146
 msgid "Keycloak settings"
@@ -1828,8 +1828,8 @@ msgid "Create user route"
 msgstr "Userroute erstellen"
 
 #: src/Form/SodaScsSettingsForm.php:383
-msgid "The create route, like /."
-msgstr "Die Erstellen-Route, wie /."
+msgid "The create route, like /{userId}."
+msgstr "Die Erstellen-Route, wie /{userId}."
 
 #: src/Form/SodaScsSettingsForm.php:388
 msgid "Read one user route"
@@ -1876,8 +1876,8 @@ msgid "Authentification token URL"
 msgstr "Authentifizierungs-Token-URL"
 
 #: src/Form/SodaScsSettingsForm.php:451
-msgid "The authentification token URL, like /api-token-auth/{userId}."
-msgstr "Die Authentifizierungs-Token-URL, wie /api-token-auth/{userId}."
+msgid "The authentication token URL, like /api-token-auth/."
+msgstr "Die Authentifizierungs-Token-URL, wie /api-token-auth/."
 
 #: src/Form/SodaScsSettingsForm.php:457
 msgid "Portainer settings"
@@ -1944,8 +1944,8 @@ msgid "Base route"
 msgstr "Basisroute"
 
 #: src/Form/SodaScsSettingsForm.php:542
-msgid "The base URL, like \"/docker\"."
-msgstr "Die Basis-URL, wie \"/docker\"."
+msgid "The base URL, like \"/{endpointId}/docker\"."
+msgstr "Die Basis-URL, wie \"/{endpointId}/docker\"."
 
 #: src/Form/SodaScsSettingsForm.php:549
 msgid "Docker exec routes."
@@ -2132,8 +2132,8 @@ msgid "Docker Stacks routes"
 msgstr "Docker-Stacks-Routen"
 
 #: src/Form/SodaScsSettingsForm.php:728
-msgid "The base URL, like \"/stacks\"."
-msgstr "Die Basis-URL, wie \"/stacks\"."
+msgid "The base URL, like \"/api/stacks\"."
+msgstr "Die Basis-URL, wie \"/api/stacks\"."
 
 #: src/Form/SodaScsSettingsForm.php:733
 msgid "Portainer Stack CRUD routes"
@@ -2144,8 +2144,8 @@ msgid "Create route"
 msgstr "Erstellen-Route"
 
 #: src/Form/SodaScsSettingsForm.php:740
-msgid "The create route, like \"/\"."
-msgstr "Die Erstellen-Route, wie \"/\"."
+msgid "The create route, like \"/create/standalone/repository\"."
+msgstr "Die Erstellen-Route, wie \"/create/standalone/repository\"."
 
 #: src/Form/SodaScsSettingsForm.php:745
 msgid "Read one route"
@@ -6521,3 +6521,27 @@ msgstr "Das Dateisystem lässt sich öffnen, sobald das Demo-Projekt bereit ist.
 #: js/onboardingTour.js
 msgid "The tiles open your apps once the demo project is ready."
 msgstr "Über die Kacheln öffnen Sie Ihre Anwendungen, sobald das Demo-Projekt bereit ist."
+
+#: src/Form/SodaScsSettingsForm.php
+msgid "The read one URL, like /{clientUuid} (the internal id of the client, not its client ID)."
+msgstr "Die URL zum Lesen eines Clients, wie /{clientUuid} (die interne ID des Clients, nicht seine Client-ID)."
+
+#: src/Form/SodaScsSettingsForm.php
+msgid "The update URL, like /{clientUuid} (the internal id of the client, not its client ID)."
+msgstr "Die URL zum Aktualisieren, wie /{clientUuid} (die interne ID des Clients, nicht seine Client-ID)."
+
+#: src/Form/SodaScsSettingsForm.php
+msgid "The delete URL, like /{clientUuid} (the internal id of the client, not its client ID)."
+msgstr "Die URL zum Löschen, wie /{clientUuid} (die interne ID des Clients, nicht seine Client-ID)."
+
+#: src/ComponentActions/SodaScsWisskiComponentActions.php
+msgid "Your Drive connection could not be saved, so the WissKI cannot use the project files. Please contact your site administrator."
+msgstr "Ihre Drive-Verbindung konnte nicht gespeichert werden, daher kann die WissKI die Projektdateien nicht nutzen. Bitte wenden Sie sich an die Administration."
+
+#: js/createProjectWizard.js
+msgid "The server gave no reason."
+msgstr "Der Server hat keinen Grund genannt."
+
+#: js/createProjectWizard.js
+msgid "The connection was lost while it was being created. The server may still finish it: check the project page in a few minutes before you add it again."
+msgstr "Die Verbindung brach während der Erstellung ab. Der Server stellt sie womöglich noch fertig: Prüfen Sie in ein paar Minuten die Projektseite, bevor Sie sie erneut hinzufügen."
