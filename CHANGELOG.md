@@ -42,9 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Related: [#3643126](https://www.drupal.org/project/soda_scs_manager/issues/3643126).
 - When the connection drops while the wizard creates an application (a
   WissKI takes long), the wizard asks the server whether the application
-  exists before it reports it as not created. If it is not there yet, the
-  wizard says the server may still finish it and asks the user to check the
-  project page instead of adding it again.
+  exists before it reports it as not created. A WissKI still being created
+  does not count yet. If it is not there yet, the wizard says the server may
+  still finish it and asks the user to check the project page instead of
+  adding it again.
   Related: [#3643128](https://www.drupal.org/project/soda_scs_manager/issues/3643128).
 - The settings form and the config schema give the route examples the code
   really uses: Keycloak clients `/{clientUuid}`, OpenGDB user creation
