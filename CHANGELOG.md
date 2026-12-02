@@ -98,6 +98,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   again, so "Build new version" failed. When the project is handed to
   `scs_demo` afterwards, the handover does this instead.
   Related: [#3643136](https://www.drupal.org/project/soda_scs_manager/issues/3643136).
+- The demo job runner reads a project from the database before it hands it
+  to `scs_demo` or applies a demo version, so a rename that happened while
+  the runner was busy is seen; the handover no longer looks for the Team
+  Folder under the old project name.
+  Related: [#3643134](https://www.drupal.org/project/soda_scs_manager/issues/3643134).
 
 ## [4.9.1] - 2026-11-30
 

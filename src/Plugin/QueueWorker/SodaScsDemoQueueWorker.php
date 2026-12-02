@@ -143,7 +143,7 @@ class SodaScsDemoQueueWorker extends QueueWorkerBase implements ContainerFactory
    * @throws \Drupal\Core\Queue\DelayedRequeueException
    */
   protected function applyTemplate(array $data, ?string $operationId): void {
-    $project = $this->entityTypeManager->getStorage('soda_scs_project')->load((int) ($data['projectId'] ?? 0));
+    $project = $this->loadProjectFresh((int) ($data['projectId'] ?? 0));
     $template = $this->entityTypeManager->getStorage('soda_scs_demo_template')->load((int) ($data['templateId'] ?? 0));
     if (!$project instanceof SodaScsProjectInterface || !$template instanceof SodaScsDemoTemplateInterface) {
       $this->logger->warning('Demo job for project @project dropped: project or template @template no longer exists.', [
@@ -306,10 +306,24 @@ class SodaScsDemoQueueWorker extends QueueWorkerBase implements ContainerFactory
   }
 
   /**
+   * Loads a project from the database, not from this process's memory.
+   *
+   * The job runner processes many items in one drush process. A project it
+   * loaded earlier keeps its old label there after a rename in the web
+   * request, and the Team Folder path is built from the label (#3643134).
+   */
+  protected function loadProjectFresh(int $projectId): ?SodaScsProjectInterface {
+    $storage = $this->entityTypeManager->getStorage('soda_scs_project');
+    $storage->resetCache([$projectId]);
+    $project = $storage->load($projectId);
+    return $project instanceof SodaScsProjectInterface ? $project : NULL;
+  }
+
+  /**
    * Hands the demo source project to the service account scs_demo.
    */
   protected function transferSource(array $data, ?string $operationId): void {
-    $project = $this->entityTypeManager->getStorage('soda_scs_project')->load((int) ($data['projectId'] ?? 0));
+    $project = $this->loadProjectFresh((int) ($data['projectId'] ?? 0));
     if (!$project instanceof SodaScsProjectInterface) {
       $this->logger->warning('Demo source transfer dropped: project @project no longer exists.', ['@project' => $data['projectId'] ?? '-']);
       $this->setOperationStatus($operationId, 'failed');

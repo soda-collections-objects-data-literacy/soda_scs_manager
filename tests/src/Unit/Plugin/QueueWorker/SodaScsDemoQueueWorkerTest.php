@@ -67,6 +67,13 @@ class SodaScsDemoQueueWorkerTest extends UnitTestCase {
   private array $acquiredLocks = [];
 
   /**
+   * Calls on the project storage, in order.
+   *
+   * @var list<array{0: string, 1: mixed}>
+   */
+  private array $projectStorageCalls = [];
+
+  /**
    * Operation statuses written with updateOperation(), in order.
    *
    * @var list<string>
@@ -120,6 +127,7 @@ class SodaScsDemoQueueWorkerTest extends UnitTestCase {
     \Drupal::setContainer($container);
 
     $this->acquiredLocks = [];
+    $this->projectStorageCalls = [];
     $this->createdSteps = [];
     $this->operationStatuses = [];
     $this->recordedSteps = [];
@@ -390,6 +398,21 @@ class SodaScsDemoQueueWorkerTest extends UnitTestCase {
   }
 
   /**
+   * Issue 3643134: the project is read from the database, not from memory.
+   *
+   * The job runner keeps a project it loaded before; after a rename that
+   * copy has the old label, and the Team Folder path is built from it.
+   */
+  public function testTransferSourceLoadsTheProjectFresh(): void {
+    $this->serviceAccount->method('ensure')->willReturn(SodaScsResult::success(['account' => $this->createMock(UserInterface::class)], 'ready'));
+    $this->ownershipTransfer->method('transfer')->willReturn(SodaScsResult::success(['warnings' => []], 'done'));
+
+    $this->createWorker()->processItem($this->transferJob());
+
+    $this->assertSame([['resetCache', [5]], ['load', 5]], $this->projectStorageCalls);
+  }
+
+  /**
    * Follow-up warnings of the transfer are logged, the job still completes.
    */
   public function testTransferSourceLogsWarningsAndCompletes(): void {
@@ -528,7 +551,13 @@ class SodaScsDemoQueueWorkerTest extends UnitTestCase {
    */
   private function createWorker(bool $templateExists = TRUE, bool $projectExists = TRUE): SodaScsDemoQueueWorker {
     $projectStorage = $this->createMock(EntityStorageInterface::class);
-    $projectStorage->method('load')->willReturn($projectExists ? $this->project : NULL);
+    $projectStorage->method('resetCache')->willReturnCallback(function (?array $ids = NULL): void {
+      $this->projectStorageCalls[] = ['resetCache', $ids];
+    });
+    $projectStorage->method('load')->willReturnCallback(function ($id) use ($projectExists) {
+      $this->projectStorageCalls[] = ['load', $id];
+      return $projectExists ? $this->project : NULL;
+    });
     $templateStorage = $this->createMock(EntityStorageInterface::class);
     $templateStorage->method('load')->willReturn($templateExists ? $this->createMock(SodaScsDemoTemplateInterface::class) : NULL);
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
