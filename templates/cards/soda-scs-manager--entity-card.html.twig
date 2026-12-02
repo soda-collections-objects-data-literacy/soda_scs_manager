@@ -82,8 +82,10 @@
 		{% endif %}
 	</div>
 
-	{# A demo that is still being set up has no app to open yet (#3642169). #}
-	{% if is_pending %}
+	{# A demo that is still being set up has no app to open yet (#3642169); a
+	   triplestore has no app to open at all (#3643143). #}
+	{% set has_link = url and not is_pending %}
+	{% if not has_link %}
 	<div class="application__core">
 	{% else %}
 	<a href="{{ url }}" class="application__core" aria-label="{{ 'Open @title'|t({'@title': title}) }}">
@@ -99,7 +101,7 @@
 			{% endif %}
 			{% if is_pending %}
 				<p class="application__pending-note">{{ 'Available once the demo project is ready.'|t }}</p>
-			{% else %}
+			{% elseif has_link %}
 			<div class="application__arrow">
 				<svg width="34" height="34" viewbox="0 0 34 34" fill="none" xmlns="http://www.w3.org/2000/svg">
 					<circle cx="17" cy="17" r="16.5" stroke="#17212B"/>
@@ -108,7 +110,7 @@
 			</div>
 			{% endif %}
 		</div>
-	{% if is_pending %}
+	{% if not has_link %}
 	</div>
 	{% else %}
 	</a>

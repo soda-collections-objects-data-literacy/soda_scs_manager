@@ -929,11 +929,14 @@ class SodaScsComponentListBuilder extends EntityListBuilder {
     $attributes += ['aria-label' => $entity->label() . ' - ' . $this->t('Show Application')];
     $service_link_url->setOption('attributes', $attributes);
 
-    $operations['service_link'] = [
-      'title' => $this->t('Show'),
-      'weight' => 60,
-      'url' => $service_link_url,
-    ];
+    // Triplestores have no service to open; the route denies them.
+    if ($service_link_url->access()) {
+      $operations['service_link'] = [
+        'title' => $this->t('Show'),
+        'weight' => 60,
+        'url' => $service_link_url,
+      ];
+    }
 
     if ($this->currentUser->hasPermission(SodaScsManagerAdminAccess::SCS_MANAGER_ADMIN_PERMISSION)
       && $entity instanceof SodaScsComponentInterface

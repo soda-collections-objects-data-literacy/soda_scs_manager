@@ -57,6 +57,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The "Open …" links of applications follow a settings change right away;
   their redirects are no longer cached.
   Related: [#3643138](https://www.drupal.org/project/soda_scs_manager/issues/3643138).
+- Triplestore cards and the component list no longer offer an "Open" or
+  "Show" link that ends in "Access denied"; triplestores have no service
+  page to open. Their details stay reachable through "Details".
+  Related: [#3643143](https://www.drupal.org/project/soda_scs_manager/issues/3643143).
 
 ## [4.9.1] - 2026-11-30
 

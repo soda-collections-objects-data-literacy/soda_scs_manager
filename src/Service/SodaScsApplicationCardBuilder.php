@@ -272,6 +272,12 @@ final class SodaScsApplicationCardBuilder {
       $urlOptions['query']['project'] = $project->id();
     }
 
+    // Triplestores have no service to open (the route denies them); the
+    // card then shows no "Open" link instead of one that ends in a 403.
+    $serviceUrl = Url::fromRoute('soda_scs_manager.component.service_link', [
+      'soda_scs_component' => $component->id(),
+    ], $urlOptions);
+
     $cacheTags = $component->getCacheTags();
     if ($project !== NULL) {
       $cacheTags = array_merge($cacheTags, $project->getCacheTags());
@@ -291,9 +297,7 @@ final class SodaScsApplicationCardBuilder {
       '#learn_more_link' => $this->sodaScsHelpers->internalPathUrl(
         'soda-scs-manager/app/' . $this->sodaScsHelpers->getEntityType($component->bundle()),
       ),
-      '#url' => Url::fromRoute('soda_scs_manager.component.service_link', [
-        'soda_scs_component' => $component->id(),
-      ], $urlOptions),
+      '#url' => $serviceUrl->access() ? $serviceUrl : NULL,
       '#tags' => $bundleInfo['tags'],
       '#can_manage_lifecycle' => $this->lifecycleHelpers->currentUserCanManage($component),
       '#cache' => [
