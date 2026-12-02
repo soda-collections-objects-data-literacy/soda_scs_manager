@@ -54,6 +54,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   defaults. A DBMS management host without scheme gets `https://`, so
   "Open" on a database no longer leads to a 404.
   Related: [#3643137](https://www.drupal.org/project/soda_scs_manager/issues/3643137).
+- The "Open …" links of applications follow a settings change right away;
+  their redirects are no longer cached.
+  Related: [#3643138](https://www.drupal.org/project/soda_scs_manager/issues/3643138).
 
 ## [4.9.1] - 2026-11-30
 

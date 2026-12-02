@@ -1064,6 +1064,9 @@ soda_scs_manager.component.service_link:
     parameters:
       soda_scs_component:
         type: entity:soda_scs_component
+    # The target comes from the settings and the WebProtégé SSO probe; a
+    # cached redirect would keep an outdated target.
+    no_cache: TRUE
 
 soda_scs_manager.component.service_url_json:
   path: '/soda-scs-manager/component/service-url/{soda_scs_component}'
@@ -1091,6 +1094,8 @@ soda_scs_manager.stack.service_link:
     parameters:
       soda_scs_stack:
         type: entity:soda_scs_stack
+    # Same as soda_scs_manager.component.service_link.
+    no_cache: TRUE
 
 soda_scs_manager.stack.service_url_json:
   path: '/soda-scs-manager/stack/service-url/{soda_scs_stack}'
