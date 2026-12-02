@@ -32,6 +32,16 @@ class SodaScsContainerHelpers {
    */
   public const HELPER_IMAGE = 'alpine:latest';
 
+  /**
+   * Lines of output a failed helper container adds to its error.
+   */
+  private const HELPER_OUTPUT_LINES = 50;
+
+  /**
+   * Upper limit of that output in the error (and so in the log).
+   */
+  private const HELPER_OUTPUT_MAX_BYTES = 4000;
+
 
   /**
    * The logger factory.
@@ -1002,7 +1012,7 @@ class SodaScsContainerHelpers {
           $exitCode = (int) ($state['ExitCode'] ?? -1);
           if ($exitCode !== 0) {
             return SodaScsResult::failure(
-              error: sprintf('Helper container %s exited with code %d.', $name, $exitCode),
+              error: sprintf('Helper container %s exited with code %d.', $name, $exitCode) . $this->helperContainerOutput($containerId),
               message: (string) $this->t('The helper container @name failed.', ['@name' => $name]),
             );
           }
@@ -1015,7 +1025,7 @@ class SodaScsContainerHelpers {
       } while (time() < $deadline);
 
       return SodaScsResult::failure(
-        error: sprintf('Helper container %s did not finish within %d seconds.', $name, $timeoutSeconds),
+        error: sprintf('Helper container %s did not finish within %d seconds.', $name, $timeoutSeconds) . $this->helperContainerOutput($containerId),
         message: (string) $this->t('The helper container @name timed out.', ['@name' => $name]),
       );
     }
@@ -1027,6 +1037,34 @@ class SodaScsContainerHelpers {
         ])
       );
     }
+  }
+
+  /**
+   * The last lines a helper container wrote, for the error of its result.
+   *
+   * Read before the container is removed; afterwards the cause is lost.
+   *
+   * @param string $containerId
+   *   The container ID.
+   *
+   * @return string
+   *   " Output: …" with the last lines, or "" when there is none.
+   */
+  protected function helperContainerOutput(string $containerId): string {
+    $response = $this->sodaScsDockerRunServiceActions->makeRequest(
+      $this->sodaScsDockerRunServiceActions->buildLogsRequest($containerId, self::HELPER_OUTPUT_LINES)
+    );
+    if (!$response['success']) {
+      return ' Its output could not be read: ' . $response['error'];
+    }
+    $output = trim(SodaScsDockerRunServiceActions::demultiplexLogs((string) $response['data']['portainerResponse']->getBody()));
+    if ($output === '') {
+      return '';
+    }
+    if (strlen($output) > self::HELPER_OUTPUT_MAX_BYTES) {
+      $output = '…' . substr($output, -self::HELPER_OUTPUT_MAX_BYTES);
+    }
+    return ' Output: ' . preg_replace('/\s*\R\s*/', ' | ', $output);
   }
 
   /**

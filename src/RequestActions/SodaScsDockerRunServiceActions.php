@@ -553,6 +553,62 @@ class SodaScsDockerRunServiceActions implements SodaScsRunRequestInterface {
   }
 
   /**
+   * Builds the request for the last lines of a container's output.
+   *
+   * @param string $containerId
+   *   The container ID.
+   * @param int $tail
+   *   Number of lines from the end.
+   *
+   * @return array
+   *   The logs request.
+   */
+  public function buildLogsRequest(string $containerId, int $tail): array {
+    $portainerServiceSettings = $this->sodaScsServiceHelpers->initPortainerServiceSettings();
+    $dockerApiSettings = $this->sodaScsServiceHelpers->initDockerApiSettings();
+    $dockerRunServiceSettings = $this->sodaScsServiceHelpers->initDockerRunServiceSettings();
+
+    // https://portainer.example.com/api/endpoints/{endpointId}/docker/containers/{id}/logs.
+    $route = $portainerServiceSettings['host']
+      . $portainerServiceSettings['baseUrl']
+      . str_replace('{endpointId}', (string) $portainerServiceSettings['endpointId'], $dockerApiSettings['baseUrl'])
+      . $dockerRunServiceSettings['baseUrl']
+      . '/' . rawurlencode($containerId) . '/logs';
+
+    return [
+      'method' => 'GET',
+      'route' => $route,
+      'headers' => [
+        'X-API-Key' => $portainerServiceSettings['authenticationToken'],
+      ],
+      'query' => ['stdout' => '1', 'stderr' => '1', 'tail' => (string) $tail],
+      'timeout' => 30,
+    ];
+  }
+
+  /**
+   * Turns Docker's multiplexed log stream into plain text.
+   *
+   * Without a TTY each chunk has an 8-byte header: stream type (1 stdout,
+   * 2 stderr), three zero bytes and the big-endian payload length. Output
+   * that does not start with such a header is returned as it is.
+   */
+  public static function demultiplexLogs(string $raw): string {
+    $text = '';
+    $offset = 0;
+    $length = strlen($raw);
+    while ($offset + 8 <= $length) {
+      $header = unpack('Ctype/x3/Nsize', substr($raw, $offset, 8));
+      if (!in_array($header['type'], [0, 1, 2], TRUE) || $offset + 8 + $header['size'] > $length) {
+        return $offset === 0 ? $raw : $text;
+      }
+      $text .= substr($raw, $offset + 8, $header['size']);
+      $offset += 8 + $header['size'];
+    }
+    return $offset === 0 ? $raw : $text;
+  }
+
+  /**
    * Splits an image reference into name and tag (default "latest").
    *
    * A colon before the last slash belongs to a registry port.

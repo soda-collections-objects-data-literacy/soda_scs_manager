@@ -75,6 +75,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tries again. A failed pull is logged with its cause. The image name is
   one constant now (`SodaScsContainerHelpers::HELPER_IMAGE`).
   Related: [#3643130](https://www.drupal.org/project/soda_scs_manager/issues/3643130).
+- When a helper container (snapshot restore, demo import) fails or times
+  out, the error and the log entry now include the last lines it printed,
+  read before the container is removed.
+  Related: [#3643131](https://www.drupal.org/project/soda_scs_manager/issues/3643131).
 
 ## [4.9.1] - 2026-11-30
 
