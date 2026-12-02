@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\soda_scs_manager\Helpers;
 
+use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\Config;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -21,6 +22,7 @@ use Drupal\soda_scs_manager\Helpers\SodaScsWebprotegeHelpers;
 use Drupal\soda_scs_manager\Helpers\SodaScsDockerDns;
 use Drupal\soda_scs_manager\RequestActions\SodaScsServiceRequestInterface;
 use Drupal\soda_scs_manager\ServiceActions\SodaScsServiceActionsInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Helper functions for SCS components.
@@ -29,6 +31,11 @@ use Drupal\soda_scs_manager\ServiceActions\SodaScsServiceActionsInterface;
  */
 class SodaScsServiceHelpers {
   use StringTranslationTrait;
+
+  /**
+   * Seconds a WebProtégé SSO probe result is reused.
+   */
+  private const WEBPROTEGE_SSO_PROBE_CACHE_SECONDS = 60;
 
   /**
    * The HTTP client.
@@ -100,6 +107,8 @@ class SodaScsServiceHelpers {
     LoggerChannelFactoryInterface $loggerFactory,
     MessengerInterface $messenger,
     TranslationInterface $stringTranslation,
+    #[Autowire(service: 'cache.default')]
+    protected CacheBackendInterface $cache,
   ) {
     // Services from container.
     $this->settings = $configFactory
@@ -669,7 +678,13 @@ class SodaScsServiceHelpers {
         if ($project !== NULL && $project->hasField('webprotegeProjectId')) {
           $projectUuid = (string) ($project->get('webprotegeProjectId')->value ?? '');
         }
-        $url = SodaScsWebprotegeHelpers::buildProjectLoginUrl($host, $projectUuid !== '' ? $projectUuid : NULL);
+        $projectUuid = $projectUuid !== '' ? $projectUuid : NULL;
+        // Without OIDC in WebProtégé the login endpoint is a 404; its own
+        // login page is the way in then. An unclear answer keeps SSO.
+        $probeUrl = (string) ($webprotegeSettings['apiBaseUrl'] ?? '') ?: $host;
+        $url = $this->isWebprotegeSsoOff($probeUrl)
+          ? SodaScsWebprotegeHelpers::buildProjectHashUrl($host, $projectUuid)
+          : SodaScsWebprotegeHelpers::buildProjectLoginUrl($host, $projectUuid);
         $loginUrl = rtrim($host, '/') . '/';
         return ['url' => $url, 'loginUrl' => $loginUrl];
 
@@ -683,6 +698,24 @@ class SodaScsServiceHelpers {
       default:
         return NULL;
     }
+  }
+
+  /**
+   * Whether WebProtégé answered that its OIDC login does not exist.
+   *
+   * Cached for a minute: component pages build the link on every view.
+   *
+   * @param string $baseUrl
+   *   A WebProtégé base URL the Manager can reach.
+   */
+  protected function isWebprotegeSsoOff(string $baseUrl): bool {
+    $cid = 'soda_scs_manager:webprotege_oidc_login:' . $baseUrl;
+    if (($cached = $this->cache->get($cid)) !== FALSE) {
+      return (bool) $cached->data;
+    }
+    $isOff = SodaScsWebprotegeHelpers::probeOidcLogin($this->httpClient, $baseUrl) === FALSE;
+    $this->cache->set($cid, $isOff, time() + self::WEBPROTEGE_SSO_PROBE_CACHE_SECONDS);
+    return $isOff;
   }
 
   /**

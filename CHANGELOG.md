@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   user to contact the administrator instead of "try again in a few
   minutes". `drush scs:check` reports such a realm.
   Related: [#3643142](https://www.drupal.org/project/soda_scs_manager/issues/3643142).
+- "Open WebProtégé" no longer ends in a 404 when WebProtégé runs without
+  single sign-on: the link then opens WebProtégé with its own login.
+  `drush scs:check` has a new row "WebProtégé single sign-on" that warns
+  when the OIDC login of WebProtégé is off.
+  Related: [#3643146](https://www.drupal.org/project/soda_scs_manager/issues/3643146).
 
 ## [4.9.1] - 2026-11-30
 

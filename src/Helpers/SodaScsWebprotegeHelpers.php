@@ -12,6 +12,7 @@ use Drupal\soda_scs_manager\Exception\SodaScsOntologyImportsException;
 use Drupal\soda_scs_manager\RequestActions\SodaScsWebprotegeServiceActions;
 use Drupal\soda_scs_manager\ValueObject\SodaScsResult;
 use Drupal\user\UserInterface;
+use GuzzleHttp\ClientInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -136,6 +137,45 @@ class SodaScsWebprotegeHelpers {
     return self::normalizeHost($publicHost) . self::OIDC_LOGIN_PATH . '?' . http_build_query([
       'return_to' => self::placeToken($projectUuid),
     ]);
+  }
+
+  /**
+   * Whether WebProtégé serves its OIDC login endpoint.
+   *
+   * The endpoint exists only when WebProtégé has OIDC enabled; it then
+   * redirects to Keycloak (or, with a session, back into WebProtégé).
+   *
+   * @param \GuzzleHttp\ClientInterface $httpClient
+   *   The HTTP client.
+   * @param string $baseUrl
+   *   A WebProtégé base URL the Manager can reach (internal or public).
+   * @param float $timeoutSeconds
+   *   Connect and request timeout.
+   *
+   * @return bool|null
+   *   TRUE for a redirect, FALSE for a 404, NULL when the answer says
+   *   neither (WebProtégé down, other status).
+   */
+  public static function probeOidcLogin(ClientInterface $httpClient, string $baseUrl, float $timeoutSeconds = 3.0): ?bool {
+    if ($baseUrl === '') {
+      return NULL;
+    }
+    try {
+      $response = $httpClient->request('GET', self::normalizeHost($baseUrl) . self::OIDC_LOGIN_PATH, [
+        'allow_redirects' => FALSE,
+        'connect_timeout' => $timeoutSeconds,
+        'http_errors'     => FALSE,
+        'timeout'         => $timeoutSeconds,
+      ]);
+    }
+    catch (\Throwable) {
+      return NULL;
+    }
+    $statusCode = $response->getStatusCode();
+    if ($statusCode >= 300 && $statusCode < 400) {
+      return TRUE;
+    }
+    return $statusCode === 404 ? FALSE : NULL;
   }
 
   /**

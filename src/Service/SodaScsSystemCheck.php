@@ -17,6 +17,7 @@ use Drupal\soda_scs_manager\Helpers\SodaScsContainerHelpers;
 use Drupal\soda_scs_manager\Helpers\SodaScsKeycloakHelpers;
 use Drupal\soda_scs_manager\Helpers\SodaScsNextcloudHelpers;
 use Drupal\soda_scs_manager\Helpers\SodaScsSnapshotHelpers;
+use Drupal\soda_scs_manager\Helpers\SodaScsWebprotegeHelpers;
 use Drupal\soda_scs_manager\ValueObject\SodaScsSystemCheckResult;
 use GuzzleHttp\ClientInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -315,6 +316,7 @@ class SodaScsSystemCheck {
 
     $webprotegeHost = (string) ($settings->get('webprotege.generalSettings.apiBaseUrl') ?: $settings->get('webprotege.generalSettings.host'));
     $results[] = $this->probe('service_webprotege', $group, 'WebProtégé', $webprotegeHost);
+    $results[] = $this->checkWebprotegeSso($group, $webprotegeHost);
 
     return $results;
   }
@@ -461,6 +463,24 @@ class SodaScsSystemCheck {
       return $this->ok($id, $group, $title, in_array($attribute, $declared, TRUE) ? $attribute : $policy);
     }
     return $this->error($id, $group, $title, (string) $this->t('@attribute not allowed', ['@attribute' => $attribute]), (string) $this->t('Keycloak drops the attribute @attribute, so Drive cannot be mounted. Declare it in the realm User Profile or set "Unmanaged attributes" to "Only administrators can view and edit" (ADMIN_EDIT).', ['@attribute' => $attribute]));
+  }
+
+  /**
+   * Checks that WebProtégé has its OIDC login (single sign-on) enabled.
+   *
+   * @param string $group
+   *   Group label.
+   * @param string $webprotegeHost
+   *   A WebProtégé base URL the Manager can reach.
+   */
+  private function checkWebprotegeSso(string $group, string $webprotegeHost): SodaScsSystemCheckResult {
+    $id = 'webprotege_sso';
+    $title = (string) $this->t('WebProtégé single sign-on');
+    return match (SodaScsWebprotegeHelpers::probeOidcLogin($this->httpClient, $webprotegeHost, (float) self::PROBE_TIMEOUT_SECONDS)) {
+      TRUE => $this->ok($id, $group, $title, (string) $this->t('enabled')),
+      FALSE => $this->warning($id, $group, $title, (string) $this->t('disabled'), (string) $this->t('WebProtégé OIDC SSO is disabled: /webprotege/oidc/login answers 404. Users get the WebProtégé login page instead. Set WEBPROTEGE_OIDC_ISSUER_URI, WEBPROTEGE_OIDC_CLIENT_ID and WEBPROTEGE_OIDC_CLIENT_SECRET for WebProtégé.')),
+      NULL => $this->warning($id, $group, $title, (string) $this->t('not checked'), (string) $this->t('/webprotege/oidc/login answered neither with a redirect nor with 404.')),
+    };
   }
 
   /**
