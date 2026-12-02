@@ -19,7 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Manager no longer counts that as success: it logs which attribute was
   dropped, logs why a Drive is not mounted, and the WissKI wizard asks the
   user to contact the administrator instead of "try again in a few
-  minutes". `drush scs:check` reports such a realm.
+  minutes". `drush scs:check` reports such a realm. When only the check
+  itself fails (Keycloak does not answer the read-back), a warning says so
+  and the attributes count as stored.
   Related: [#3643142](https://www.drupal.org/project/soda_scs_manager/issues/3643142).
 - "Open WebProtégé" no longer ends in a 404 when WebProtégé runs without
   single sign-on: the link then opens WebProtégé with its own login.

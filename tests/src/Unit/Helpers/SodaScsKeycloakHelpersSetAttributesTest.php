@@ -89,6 +89,24 @@ class SodaScsKeycloakHelpersSetAttributesTest extends UnitTestCase {
   }
 
   /**
+   * A failed read-back is no dropped attribute: success with a warning.
+   */
+  public function testFailedReadBackIsSuccessWithWarning(): void {
+    $userWithoutAttributes = [
+      'success' => TRUE,
+      'statusCode' => 200,
+      'data' => ['keycloakResponse' => new Response(200, [], json_encode(['id' => 'sub-1', 'attributes' => []]))],
+    ];
+    $this->userActions->makeRequest(['request' => 'get'])
+      ->willReturn($userWithoutAttributes, ['success' => FALSE, 'statusCode' => 503]);
+    $this->logger->error(Argument::cetera())->shouldNotBeCalled();
+    $this->logger->warning(Argument::containingString('reading the user back failed'), Argument::withEntry('@names', 'nextcloud_login_name'))
+      ->shouldBeCalledOnce();
+
+    $this->assertTrue($this->helpers->setKeycloakUserAttributes('sub-1', ['nextcloud_login_name' => ['alice']]));
+  }
+
+  /**
    * A rejected PUT is a failure without the read-back.
    */
   public function testRejectedUpdateIsFailure(): void {

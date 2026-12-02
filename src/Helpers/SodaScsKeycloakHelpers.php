@@ -202,7 +202,8 @@ class SodaScsKeycloakHelpers {
    *   Attributes to set. Format: ['key' => ['value1', 'value2']].
    *
    * @return bool
-   *   TRUE when Keycloak stored every attribute, FALSE otherwise.
+   *   TRUE when Keycloak stored every attribute, or accepted them and the
+   *   read-back failed (logged as a warning); FALSE otherwise.
    */
   public function setKeycloakUserAttributes(string $keycloakUserId, array $attributes): bool {
     $user = $this->getKeycloakUserById($keycloakUserId);
@@ -226,7 +227,15 @@ class SodaScsKeycloakHelpers {
 
     // A realm whose User Profile does not allow an attribute answers 204 and
     // drops it, so only a read-back shows whether it was stored.
-    $stored = $this->getKeycloakUserAttributes($keycloakUserId) ?? [];
+    $stored = $this->getKeycloakUserAttributes($keycloakUserId);
+    if ($stored === NULL) {
+      // Keycloak accepted the update; a failed read-back proves nothing.
+      $this->logger->warning('Keycloak accepted the user attribute(s) @names of user @id, but reading the user back failed, so it is not verified that they were stored.', [
+        '@names' => implode(', ', array_keys($attributes)),
+        '@id' => $keycloakUserId,
+      ]);
+      return TRUE;
+    }
     $dropped = [];
     foreach ($attributes as $name => $values) {
       if (($stored[$name] ?? NULL) != $values) {
