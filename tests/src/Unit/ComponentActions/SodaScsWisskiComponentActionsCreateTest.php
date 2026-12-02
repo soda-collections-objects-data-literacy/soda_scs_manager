@@ -267,6 +267,9 @@ class SodaScsWisskiComponentActionsCreateTest extends UnitTestCase {
 
     $this->nextcloudHelpers = $this->prophesize(SodaScsNextcloudHelpers::class);
     $this->nextcloudHelpers->isBearerEnabled()->willReturn(FALSE);
+    // Stored mount credentials; without them creation stops (3643142).
+    $this->nextcloudHelpers->getMountCredentials(Argument::any())->willReturn(['username' => 'alice', 'appPassword' => 'app-password']);
+    $this->nextcloudHelpers->describeMissingMountCredentials(Argument::any())->willReturn('');
     $this->nextcloudHelpers->ensureCredentials(Argument::cetera())
       ->willReturn(['username' => 'alice', 'appPassword' => 'not-a-password']);
 
@@ -475,6 +478,26 @@ class SodaScsWisskiComponentActionsCreateTest extends UnitTestCase {
     $this->assertInstanceOf(SodaScsUserFacingException::class, $result['error']);
     $this->assertSame($result['error']->getUserMessage(), $result['message']);
     $this->assertStringContainsString('Project One', (string) $result['message']);
+  }
+
+  /**
+   * Issue 3643142: unsaved mount credentials are not "try again later".
+   *
+   * Keycloak can drop the login name while Nextcloud handed out an app
+   * password; waiting does not help, so the user is sent to the admin.
+   */
+  public function testCreateComponentNamesMissingMountCredentials(): void {
+    $this->nextcloudHelpers->getMountCredentials(Argument::any())->willReturn(NULL);
+    $this->nextcloudHelpers->describeMissingMountCredentials(Argument::any())->willReturn('the Keycloak attribute nextcloud_login_name is missing.');
+    $this->mountManager->ensureProjectTeamFolderReady(Argument::cetera())->shouldNotBeCalled();
+    $this->portainer->makeRequest(Argument::cetera())->shouldNotBeCalled();
+
+    $result = $this->actions->createComponent($this->component());
+
+    $this->assertCompleteFailure($result);
+    $this->assertInstanceOf(SodaScsUserFacingException::class, $result['error']);
+    $this->assertStringContainsString('nextcloud_login_name', $result['error']->getMessage());
+    $this->assertStringContainsString('could not be saved', (string) $result['message']);
   }
 
   /**
