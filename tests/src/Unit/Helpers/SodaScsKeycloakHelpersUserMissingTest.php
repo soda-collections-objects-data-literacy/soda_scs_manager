@@ -15,6 +15,7 @@ use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversMethod;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use Psr\Log\NullLogger;
 use Prophecy\Prophecy\ObjectProphecy;
 use Prophecy\PhpUnit\ProphecyTrait;
 
@@ -55,6 +56,7 @@ class SodaScsKeycloakHelpersUserMissingTest extends UnitTestCase {
       $this->prophesize(SodaScsKeycloakServiceGroupActions::class)->reveal(),
       $this->userActions->reveal(),
       $this->prophesize(SodaScsNextcloudGroupHelpers::class)->reveal(),
+      new NullLogger(),
     );
   }
 

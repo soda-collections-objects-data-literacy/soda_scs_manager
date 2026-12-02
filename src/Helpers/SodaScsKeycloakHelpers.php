@@ -7,6 +7,7 @@ namespace Drupal\soda_scs_manager\Helpers;
 use Drupal\soda_scs_manager\RequestActions\SodaScsKeycloakServiceGroupActions;
 use Drupal\soda_scs_manager\RequestActions\SodaScsServiceRequestInterface;
 use GuzzleHttp\Exception\RequestException;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -23,6 +24,8 @@ class SodaScsKeycloakHelpers {
    *   The Soda SCS keycloak service user actions.
    * @param \Drupal\soda_scs_manager\Helpers\SodaScsNextcloudGroupHelpers $nextcloudGroupHelpers
    *   Deletes the Nextcloud copies of deleted Keycloak groups.
+   * @param \Psr\Log\LoggerInterface $logger
+   *   Logs attributes that Keycloak did not store.
    */
   public function __construct(
     #[Autowire(service: 'soda_scs_manager.keycloak_service.group.actions')]
@@ -31,6 +34,8 @@ class SodaScsKeycloakHelpers {
     protected SodaScsServiceRequestInterface $sodaScsKeycloakServiceUserActions,
     #[Autowire(service: 'soda_scs_manager.nextcloud_group.helpers')]
     protected SodaScsNextcloudGroupHelpers $nextcloudGroupHelpers,
+    #[Autowire(service: 'logger.channel.soda_scs_manager')]
+    protected LoggerInterface $logger,
   ) {
     $this->sodaScsKeycloakServiceGroupActions = $sodaScsKeycloakServiceGroupActions;
     $this->sodaScsKeycloakServiceUserActions = $sodaScsKeycloakServiceUserActions;
@@ -197,7 +202,7 @@ class SodaScsKeycloakHelpers {
    *   Attributes to set. Format: ['key' => ['value1', 'value2']].
    *
    * @return bool
-   *   TRUE on success, FALSE on failure.
+   *   TRUE when Keycloak stored every attribute, FALSE otherwise.
    */
   public function setKeycloakUserAttributes(string $keycloakUserId, array $attributes): bool {
     $user = $this->getKeycloakUserById($keycloakUserId);
@@ -215,7 +220,27 @@ class SodaScsKeycloakHelpers {
       'token' => $this->getKeycloakToken(),
     ]);
     $response = $this->sodaScsKeycloakServiceUserActions->makeRequest($request);
-    return $response['success'];
+    if (!$response['success']) {
+      return FALSE;
+    }
+
+    // A realm whose User Profile does not allow an attribute answers 204 and
+    // drops it, so only a read-back shows whether it was stored.
+    $stored = $this->getKeycloakUserAttributes($keycloakUserId) ?? [];
+    $dropped = [];
+    foreach ($attributes as $name => $values) {
+      if (($stored[$name] ?? NULL) != $values) {
+        $dropped[] = $name;
+      }
+    }
+    if ($dropped !== []) {
+      $this->logger->error('Keycloak did not store the user attribute(s) @names of user @id. Allow them in the realm User Profile (declare them or set unmanagedAttributePolicy to ADMIN_EDIT).', [
+        '@names' => implode(', ', $dropped),
+        '@id' => $keycloakUserId,
+      ]);
+      return FALSE;
+    }
+    return TRUE;
   }
 
   /**

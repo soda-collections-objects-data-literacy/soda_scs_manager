@@ -14,6 +14,8 @@ use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\soda_scs_manager\Demo\SodaScsDemoManager;
 use Drupal\soda_scs_manager\Demo\SodaScsDemoQueueRunner;
 use Drupal\soda_scs_manager\Helpers\SodaScsContainerHelpers;
+use Drupal\soda_scs_manager\Helpers\SodaScsKeycloakHelpers;
+use Drupal\soda_scs_manager\Helpers\SodaScsNextcloudHelpers;
 use Drupal\soda_scs_manager\Helpers\SodaScsSnapshotHelpers;
 use Drupal\soda_scs_manager\ValueObject\SodaScsSystemCheckResult;
 use GuzzleHttp\ClientInterface;
@@ -115,6 +117,8 @@ class SodaScsSystemCheck {
     protected EntityTypeManagerInterface $entityTypeManager,
     #[Autowire(service: 'http_client')]
     protected ClientInterface $httpClient,
+    #[Autowire(service: 'soda_scs_manager.keycloak_service.helpers')]
+    protected SodaScsKeycloakHelpers $keycloakHelpers,
     #[Autowire(service: 'soda_scs_manager.nextcloud_mounter.client')]
     protected NextcloudMounterClient $mounterClient,
     #[Autowire(service: 'soda_scs_manager.snapshot.helpers')]
@@ -299,6 +303,7 @@ class SodaScsSystemCheck {
     $keycloakUrl = rtrim((string) $settings->get('keycloak.keycloakTabs.generalSettings.fields.keycloakUrl'), '/');
     $realm = rawurlencode((string) $settings->get('keycloak.keycloakTabs.generalSettings.fields.keycloakRealm'));
     $results[] = $this->probe('service_keycloak', $group, 'Keycloak', $keycloakUrl . '/realms/' . $realm . '/.well-known/openid-configuration', [], TRUE);
+    $results[] = $this->checkKeycloakUserProfile($group, $keycloakUrl, $realm);
 
     $results[] = $this->probe('service_nextcloud', $group, 'Nextcloud', rtrim((string) $settings->get('nextcloud.generalSettings.baseUrl'), '/') . '/status.php', [], TRUE);
     $results[] = $this->checkNextcloudMounter($group);
@@ -410,6 +415,52 @@ class SodaScsSystemCheck {
     return $this->mounterClient->ping()
       ? $this->ok('service_nextcloud_mounter', $group, $title, (string) $this->t('reachable'))
       : $this->error('service_nextcloud_mounter', $group, $title, (string) $this->t('not reachable'), (string) $this->t('User Drives and project folders cannot be mounted. Check the nextcloud-mounter container and the NEXTCLOUD_MOUNTER_RC_* variables of the manager.'));
+  }
+
+  /**
+   * Checks that the realm keeps the Nextcloud login name attribute.
+   *
+   * With the declarative User Profile (Keycloak 24+) Keycloak drops attributes
+   * it does not know and still answers 204; the Drive mount then has no
+   * login name.
+   *
+   * @param string $group
+   *   Group label.
+   * @param string $keycloakUrl
+   *   Keycloak base URL without a trailing slash.
+   * @param string $realm
+   *   The URL-encoded realm name.
+   */
+  private function checkKeycloakUserProfile(string $group, string $keycloakUrl, string $realm): SodaScsSystemCheckResult {
+    $id = 'keycloak_user_profile';
+    $title = (string) $this->t('Keycloak user profile');
+    $attribute = (string) ($this->configFactory->get('soda_scs_manager.settings')->get('nextcloud.generalSettings.keycloakUsernameAttr') ?: SodaScsNextcloudHelpers::ATTR_USERNAME);
+    try {
+      $token = $this->keycloakHelpers->getKeycloakToken();
+      if (empty($token)) {
+        return $this->warning($id, $group, $title, (string) $this->t('not checked'), (string) $this->t('No Keycloak admin token; check the Keycloak admin credentials in the SCS Manager settings.'));
+      }
+      $response = $this->httpClient->request('GET', $keycloakUrl . '/admin/realms/' . $realm . '/users/profile', [
+        'connect_timeout' => self::PROBE_TIMEOUT_SECONDS,
+        'headers'         => ['Authorization' => 'Bearer ' . $token],
+        'http_errors'     => FALSE,
+        'timeout'         => self::PROBE_TIMEOUT_SECONDS,
+      ]);
+    }
+    catch (\Throwable $e) {
+      return $this->warning($id, $group, $title, (string) $this->t('not checked'), $e->getMessage());
+    }
+    if ($response->getStatusCode() !== 200) {
+      return $this->warning($id, $group, $title, (string) $this->t('not checked'), (string) $this->t('Keycloak answered HTTP @code for the user profile.', ['@code' => $response->getStatusCode()]));
+    }
+
+    $profile = json_decode((string) $response->getBody(), TRUE);
+    $declared = array_column(is_array($profile['attributes'] ?? NULL) ? $profile['attributes'] : [], 'name');
+    $policy = (string) ($profile['unmanagedAttributePolicy'] ?? '');
+    if (in_array($attribute, $declared, TRUE) || in_array($policy, ['ADMIN_EDIT', 'ENABLED'], TRUE)) {
+      return $this->ok($id, $group, $title, in_array($attribute, $declared, TRUE) ? $attribute : $policy);
+    }
+    return $this->error($id, $group, $title, (string) $this->t('@attribute not allowed', ['@attribute' => $attribute]), (string) $this->t('Keycloak drops the attribute @attribute, so Drive cannot be mounted. Declare it in the realm User Profile or set "Unmanaged attributes" to "Only administrators can view and edit" (ADMIN_EDIT).', ['@attribute' => $attribute]));
   }
 
   /**

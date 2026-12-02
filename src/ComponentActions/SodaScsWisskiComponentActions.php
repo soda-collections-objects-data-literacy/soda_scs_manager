@@ -1362,6 +1362,16 @@ class SodaScsWisskiComponentActions implements SodaScsComponentActionsInterface 
           );
         }
 
+        // Nextcloud handed out an app password, but the mount cannot use it
+        // (e.g. Keycloak dropped the login name): waiting does not help.
+        if ($this->sodaScsNextcloudHelpers->getMountCredentials($owner) === NULL) {
+          // phpcs:ignore DrupalPractice.General.ExceptionT.ExceptionT
+          throw new SodaScsUserFacingException(
+            sprintf('Drive mount credentials of user %s are incomplete: %s', $owner->id(), $this->sodaScsNextcloudHelpers->describeMissingMountCredentials($owner)),
+            $this->t('Your Drive connection could not be saved, so the WissKI cannot use the project files. Please contact your site administrator.'),
+          );
+        }
+
         $this->nextcloudMountManager->ensureUserMountDirectory($owner);
         if (!$this->nextcloudMountManager->ensureProjectTeamFolderReady($owner, $project)) {
           // The translated text is the separate user message; the exception

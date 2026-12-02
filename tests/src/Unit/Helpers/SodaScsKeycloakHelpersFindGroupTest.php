@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\CoversMethod;
 use PHPUnit\Framework\Attributes\Group;
 use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
+use Psr\Log\NullLogger;
 
 /**
  * Group lookup and group delete of the Keycloak helpers.
@@ -68,6 +69,7 @@ class SodaScsKeycloakHelpersFindGroupTest extends UnitTestCase {
       $this->groupActions->reveal(),
       $this->userActions->reveal(),
       $this->nextcloudGroupHelpers->reveal(),
+      new NullLogger(),
     );
   }
 

@@ -264,6 +264,31 @@ class SodaScsNextcloudHelpers {
   }
 
   /**
+   * Says which part of the mount credentials is missing, for the log.
+   *
+   * @param \Drupal\user\UserInterface $owner
+   *   The Drupal user whose getMountCredentials() returned NULL.
+   *
+   * @return string
+   *   An English sentence for administrators.
+   */
+  public function describeMissingMountCredentials(UserInterface $owner): string {
+    $keycloakUserId = $this->projectHelpers->getUserSsoUuid($owner);
+    if (empty($keycloakUserId)) {
+      return 'the account is not linked to Keycloak.';
+    }
+    $appPassword = $this->credentialsStore->getAppPassword($owner);
+    if ($appPassword === NULL || $appPassword === '') {
+      return 'no Nextcloud app password is stored (Drive not connected yet).';
+    }
+    $attribute = $this->getKeycloakUsernameAttr();
+    if ($this->keycloakHelpers->getKeycloakUserAttributes($keycloakUserId) === NULL) {
+      return sprintf('Keycloak could not be asked for the attribute %s.', $attribute);
+    }
+    return sprintf('the app password is stored, but the Keycloak attribute %s is missing. Check that the realm User Profile allows it (unmanagedAttributePolicy ADMIN_EDIT), then connect Drive again.', $attribute);
+  }
+
+  /**
    * Whether the user's Keycloak account is gone (Keycloak answers 404).
    *
    * @param \Drupal\user\UserInterface $owner

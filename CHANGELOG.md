@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Application details now present general information and endpoint access in
   aligned rows, with keyboard-accessible controls to show and copy credentials.
 
+### Fixed
+
+- When Keycloak does not store the Nextcloud login name (a realm User
+  Profile without the attribute and without unmanaged attributes), the
+  Manager no longer counts that as success: it logs which attribute was
+  dropped, logs why a Drive is not mounted, and the WissKI wizard asks the
+  user to contact the administrator instead of "try again in a few
+  minutes". `drush scs:check` reports such a realm.
+  Related: [#3643142](https://www.drupal.org/project/soda_scs_manager/issues/3643142).
+
 ## [4.9.1] - 2026-11-30
 
 ### Fixed

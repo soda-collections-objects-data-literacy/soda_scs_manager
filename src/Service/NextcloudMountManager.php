@@ -132,6 +132,13 @@ class NextcloudMountManager {
     try {
       $credentials = $this->nextcloudHelpers->getMountCredentials($user);
       if ($credentials === NULL) {
+        // Logged once per change, so the reconcile timer does not repeat it.
+        if ($this->credentialsStore->getMountStatus($user) !== 'disconnected') {
+          $this->logger->warning('Drive of user @name is not mounted: @reason', [
+            '@name' => $user->getAccountName(),
+            '@reason' => $this->nextcloudHelpers->describeMissingMountCredentials($user),
+          ]);
+        }
         $this->credentialsStore->setMountStatus($user, 'disconnected');
         return FALSE;
       }
