@@ -880,14 +880,37 @@ function soda_scs_manager_soda_scs_project_update(SodaScsProject $entity) {
 
   $previousLabel = $entity->getOriginal()?->label();
   if ($previousLabel !== NULL && $previousLabel !== $entity->label()) {
-    $renamed = \Drupal::service('soda_scs_manager.webprotege.helpers')->renameOntologyProject($entity);
+    _soda_scs_manager_rename_ontology_project_after_commit($entity);
+  }
+}
+
+/**
+ * Passes a project's new label on to its WebProtégé project.
+ *
+ * Runs once the save's transaction is committed: the two WebProtégé requests
+ * may each wait for their timeout, and the transaction would hold the row
+ * locks that long. A rolled back save renames nothing.
+ */
+function _soda_scs_manager_rename_ontology_project_after_commit(SodaScsProject $project): void {
+  $rename = static function () use ($project): void {
+    $renamed = \Drupal::service('soda_scs_manager.webprotege.helpers')->renameOntologyProject($project);
     if (!$renamed->success) {
       \Drupal::logger('soda_scs_manager')->error('Project @project was renamed, but its WebProtégé project keeps the old name: @error', [
-        '@project' => $entity->id(),
+        '@project' => $project->id(),
         '@error' => $renamed->error,
       ]);
     }
+  };
+  $transactionManager = \Drupal::database()->transactionManager();
+  if (!$transactionManager->inTransaction()) {
+    $rename();
+    return;
   }
+  $transactionManager->addPostTransactionCallback(static function (bool $committed) use ($rename): void {
+    if ($committed) {
+      $rename();
+    }
+  });
 }
 
 /**
