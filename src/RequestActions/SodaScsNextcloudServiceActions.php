@@ -10,6 +10,7 @@ use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslationInterface;
+use Drupal\soda_scs_manager\Helpers\SodaScsNextcloudHelpers;
 use Drupal\soda_scs_manager\Helpers\SodaScsServiceHelpers;
 use Drupal\soda_scs_manager\Traits\RequestFailureLoggingTrait;
 use GuzzleHttp\ClientInterface;
@@ -866,14 +867,14 @@ class SodaScsNextcloudServiceActions implements SodaScsServiceRequestInterface {
   /**
    * Returns whether Bearer token flow is enabled for Nextcloud.
    *
-   * When false (default), users must connect via browser popup (Login Flow v2).
+   * When false, users must connect via browser popup (Login Flow v2).
    *
    * @return bool
    *   TRUE if Bearer token should be used for app password creation.
    */
   public function getUseBearerToken(): bool {
     $settings = $this->sodaScsServiceHelpers->initNextcloudSettings();
-    return (bool) ($settings['useBearerToken'] ?? FALSE);
+    return (bool) ($settings['useBearerToken'] ?? SodaScsNextcloudHelpers::USE_BEARER_TOKEN_DEFAULT);
   }
 
   /**

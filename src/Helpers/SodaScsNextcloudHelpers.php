@@ -66,6 +66,14 @@ class SodaScsNextcloudHelpers {
   public const ATTR_APP_PASSWORD = 'nextcloud_app_password';
 
   /**
+   * Default of nextcloud.generalSettings.useBearerToken while it is unset.
+   *
+   * The settings form, the runtime and config/install share it, so the form
+   * never shows a value the code does not use.
+   */
+  public const USE_BEARER_TOKEN_DEFAULT = TRUE;
+
+  /**
    * OCS v1 status code of a successful call.
    */
   protected const OCS_STATUS_OK = 100;
@@ -864,6 +872,29 @@ class SodaScsNextcloudHelpers {
   public function canEnsureCredentials(UserInterface $owner): bool {
     return $this->getValidatedStoredNextcloudCredentials($owner) !== NULL
       || $this->canCreateAppPasswordViaBearer($owner);
+  }
+
+  /**
+   * Says why no Drive credentials could be obtained, for the log.
+   *
+   * @param \Drupal\user\UserInterface $owner
+   *   The user for whom ensureCredentials() or canEnsureCredentials() failed.
+   *
+   * @return string
+   *   An English sentence for administrators.
+   */
+  public function describeMissingCredentials(UserInterface $owner): string {
+    $stored = 'No usable stored app password (' . rtrim($this->describeMissingMountCredentials($owner), '.') . ')';
+    if (!$this->nextcloudServiceActions->getUseBearerToken()) {
+      return $stored . '; the Bearer flow is off (nextcloud.generalSettings.useBearerToken), so only Connected Accounts can connect Drive.';
+    }
+    if ((int) $this->currentUser->id() !== (int) $owner->id()) {
+      return $stored . '; the Bearer flow works only for the owner in their own session.';
+    }
+    if (empty($this->oidcAccessToken->current())) {
+      return $stored . '; the session has no OIDC access token (not logged in via SSO, or the token expired).';
+    }
+    return $stored . '; Nextcloud did not issue an app password for the OIDC token (see the Nextcloud SSO entries before this one).';
   }
 
   /**

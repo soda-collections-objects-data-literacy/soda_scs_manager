@@ -575,7 +575,7 @@ class SodaScsSettingsForm extends ConfigFormBase {
     $form['nextcloud']['generalSettings']['useBearerToken'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Use OIDC Bearer token for Nextcloud'),
-      '#default_value' => $this->config('soda_scs_manager.settings')->get('nextcloud')['generalSettings']['useBearerToken'] ?? TRUE,
+      '#default_value' => $this->config('soda_scs_manager.settings')->get('nextcloud')['generalSettings']['useBearerToken'] ?? SodaScsNextcloudHelpers::USE_BEARER_TOKEN_DEFAULT,
       '#description' => $this->t('When enabled (recommended), SCS Manager verifies Drive using the user’s Keycloak OIDC session — no browser popup. Requires Nextcloud user_oidc Bearer validation and a Keycloak audience mapper. When disabled, users connect via Login Flow v2 popup at Connected Accounts.'),
     ];
 

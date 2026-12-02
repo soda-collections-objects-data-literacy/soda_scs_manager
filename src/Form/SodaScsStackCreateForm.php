@@ -352,6 +352,10 @@ class SodaScsStackCreateForm extends ContentEntityForm {
           ? $this->nextcloudHelpers->canEnsureCredentials($owner)
           : $this->nextcloudHelpers->ensureCredentials($owner, $machineName) !== NULL;
         if (!$hasCredentials) {
+          $this->loggerFactory->get('soda_scs_manager')->warning('Refused WissKI creation for user @name: Drive is not connected. @reason', [
+            '@name' => $owner->getAccountName(),
+            '@reason' => $this->nextcloudHelpers->describeMissingCredentials($owner),
+          ]);
           $connectUrl = Url::fromRoute('openid_connect.accounts_controller_index', [
             'user' => $this->currentUser->id(),
           ])->toString();

@@ -378,7 +378,7 @@ class SodaScsServiceHelpers {
     $nextcloudSettings['name'] = 'Nextcloud';
     $nextcloudSettings['baseUrl'] = $this->settings->get('nextcloud.generalSettings.baseUrl');
     $nextcloudSettings['oidcUsernamePrefix'] = $this->settings->get('nextcloud.generalSettings.oidcUsernamePrefix') ?? 'keycloak-';
-    $nextcloudSettings['useBearerToken'] = (bool) ($this->settings->get('nextcloud.generalSettings.useBearerToken') ?? FALSE);
+    $nextcloudSettings['useBearerToken'] = (bool) ($this->settings->get('nextcloud.generalSettings.useBearerToken') ?? SodaScsNextcloudHelpers::USE_BEARER_TOKEN_DEFAULT);
     $nextcloudSettings['adminUsername'] = $this->settings->get('nextcloud.generalSettings.adminUsername') ?: '{empty}';
     $nextcloudSettings['adminPassword'] = $this->settings->get('nextcloud.generalSettings.adminPassword') ?: '{empty}';
 

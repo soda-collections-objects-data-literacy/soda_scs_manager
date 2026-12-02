@@ -26,6 +26,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `drush scs:check` has a new row "WebProtégé single sign-on" that warns
   when the OIDC login of WebProtégé is off.
   Related: [#3643146](https://www.drupal.org/project/soda_scs_manager/issues/3643146).
+- "Use OIDC Bearer token for Nextcloud" has one default (on) in the
+  settings form, the code and new installs. Before, the form showed it on
+  while the code treated an unsaved setting as off, and WissKI creation
+  failed with "Your Nextcloud account is not connected". Update 11045
+  stores "off" on existing sites that never saved the setting, so they keep
+  their behaviour; turn it on in the settings once Bearer validation is set
+  up. A refused WissKI creation is now logged with the reason.
+  Related: [#3643127](https://www.drupal.org/project/soda_scs_manager/issues/3643127).
 
 ## [4.9.1] - 2026-11-30
 

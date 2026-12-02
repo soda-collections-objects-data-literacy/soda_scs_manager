@@ -16,3 +16,9 @@ demo:
 snapshotPath: '/var/scs-manager/snapshots'
 # Host path for Portainer bind mounts. Leave empty when it matches snapshotPath.
 snapshotHostPath: ''
+
+nextcloud:
+  generalSettings:
+    # Create Drive app passwords with the user's Keycloak token (Nextcloud
+    # user_oidc Bearer validation); FALSE = Login Flow v2 popup only.
+    useBearerToken: true

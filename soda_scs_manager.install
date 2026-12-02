@@ -2103,3 +2103,17 @@ function soda_scs_manager_update_11044() {
   $update_manager->installFieldStorageDefinition('origin', 'soda_scs_demo_template', 'soda_scs_manager', $definition);
   return t('Added the origin field to demo templates; existing versions count as built here.');
 }
+
+/**
+ * Store the Drive Bearer setting on sites that never saved it.
+ */
+function soda_scs_manager_update_11045() {
+  $config = \Drupal::configFactory()->getEditable('soda_scs_manager.settings');
+  if ($config->get('nextcloud.generalSettings.useBearerToken') !== NULL) {
+    return t('The Drive Bearer setting is already stored.');
+  }
+  // Until now the runtime read a missing value as FALSE. Storing FALSE keeps
+  // what the site does; the settings form now shows it.
+  $config->set('nextcloud.generalSettings.useBearerToken', FALSE)->save();
+  return t('Stored "Use OIDC Bearer token for Nextcloud" as off, which is what this site used so far. Turn it on in the SCS Manager settings (Nextcloud) once Nextcloud user_oidc Bearer validation is set up.');
+}
