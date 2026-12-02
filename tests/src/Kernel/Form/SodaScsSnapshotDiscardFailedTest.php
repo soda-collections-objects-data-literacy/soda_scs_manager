@@ -39,13 +39,17 @@ class SodaScsSnapshotDiscardFailedTest extends SodaScsKernelTestBase {
         'snapshotDirectory' => "$root/$machineName",
         'backupPath' => "$root/$machineName/2025-12-02/$timestamp",
       ]);
-    $snapshotHelpers->method('deleteSnapshotDirectory')
-      ->willReturnCallback(static function (string $directory): void {
-        foreach (array_diff(scandir($directory), ['.', '..']) as $entry) {
-          unlink("$directory/$entry");
-        }
-        rmdir($directory);
-      });
+    // Deletes recursively, like the real helper.
+    $deleteTree = static function (string $directory) use (&$deleteTree): void {
+      if (!is_dir($directory)) {
+        return;
+      }
+      foreach (array_diff(scandir($directory), ['.', '..']) as $entry) {
+        is_dir("$directory/$entry") ? $deleteTree("$directory/$entry") : unlink("$directory/$entry");
+      }
+      rmdir($directory);
+    };
+    $snapshotHelpers->method('deleteSnapshotDirectory')->willReturnCallback($deleteTree);
     $this->container->set('soda_scs_manager.snapshot.helpers', $snapshotHelpers);
   }
 
@@ -64,8 +68,13 @@ class SodaScsSnapshotDiscardFailedTest extends SodaScsKernelTestBase {
     // The archive is referenced by the snapshot, the checksum file not yet.
     $archive = $this->createManagedFile('nightly.tar.gz');
     $checksum = $this->createManagedFile('nightly.tar.gz.sha256');
-    // A snapshot that failed before the bag was written has no directory.
-    $snapshot = $this->createTestSnapshot(['label' => 'nightly', 'dir' => '', 'file' => $archive->id()]);
+    // After the bag was written, "dir" holds the label directory that the
+    // earlier snapshot shares.
+    $snapshot = $this->createTestSnapshot([
+      'label' => 'nightly',
+      'dir' => $this->snapshotRoot . '/nightly',
+      'file' => $archive->id(),
+    ]);
 
     $form = SodaScsSnapshotConfirmForm::create($this->container);
     (new \ReflectionProperty($form, 'entity'))->setValue($form, $component);

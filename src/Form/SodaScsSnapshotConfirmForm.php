@@ -441,6 +441,10 @@ class SodaScsSnapshotConfirmForm extends ConfirmFormBase {
     $logger = $this->loggerFactory->get('soda_scs_manager');
     try {
       if ($snapshot !== NULL && !$snapshot->isNew()) {
+        // "dir" is the label directory shared by all snapshots of this name;
+        // the delete hook would remove it with them. Only this attempt's
+        // directory goes, below.
+        $snapshot->set('dir', '');
         $snapshot->delete();
       }
       // Deleting the snapshot removes the files it references already; files
