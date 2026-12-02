@@ -61,6 +61,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Show" link that ends in "Access denied"; triplestores have no service
   page to open. Their details stay reachable through "Details".
   Related: [#3643143](https://www.drupal.org/project/soda_scs_manager/issues/3643143).
+- Visitors who are not logged in and open the front page or another
+  manager page are sent to the login page and come back to that page
+  afterwards, instead of getting "Access denied". Scripts and JSON requests
+  still get the 403.
+  Related: [#3643140](https://www.drupal.org/project/soda_scs_manager/issues/3643140).
 
 ## [4.9.1] - 2026-11-30
 

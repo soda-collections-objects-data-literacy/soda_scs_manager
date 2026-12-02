@@ -243,6 +243,10 @@ services:
     class: Drupal\soda_scs_manager\EventSubscriber\WisskiOidcAccessSubscriber
     tags:
       - { name: event_subscriber }
+  soda_scs_manager.anonymous_manager_login_redirect_subscriber:
+    class: Drupal\soda_scs_manager\EventSubscriber\AnonymousManagerLoginRedirectSubscriber
+    tags:
+      - { name: event_subscriber }
 
   # Breadcrumb: constructor autowired from _defaults (AccountProxyInterface).
   soda_scs_manager.list_breadcrumb_builder:
