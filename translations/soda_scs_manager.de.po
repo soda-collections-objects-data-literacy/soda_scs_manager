@@ -4692,8 +4692,8 @@ msgid "@project is now the demo project."
 msgstr "@project ist jetzt das Demo-Projekt."
 
 #: src/Demo/SodaScsDemoManager.php
-msgid "@project is now the demo project. It is handed to the account @account in the background; its WissKI restarts once."
-msgstr "@project ist jetzt das Demo-Projekt. Es geht im Hintergrund an das Konto @account über; seine WissKI startet dabei einmal neu."
+msgid "@project is now the demo project. It is handed to the account @account in the background; its WissKI restarts."
+msgstr "@project ist jetzt das Demo-Projekt. Es geht im Hintergrund an das Konto @account über; seine WissKI startet dabei neu."
 
 #: src/Plugin/QueueWorker/SodaScsDemoQueueWorker.php
 msgid "Preparing the account scs_demo"

@@ -100,8 +100,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Use as demo project" and the renames of user demo projects now point the
   project's WissKIs at the renamed Team Folder, as the project edit form
   does. Before, the WissKI kept the old folder path and could not start
-  again, so "Build new version" failed. When the project is handed to
-  `scs_demo` afterwards, the handover does this instead.
+  again, so "Build new version" failed. This happens right away also when
+  the project is handed to `scs_demo` afterwards, so a failed handover does
+  not leave the WissKI on the old folder; the WissKI then restarts twice.
   Related: [#3643136](https://www.drupal.org/project/soda_scs_manager/issues/3643136).
 - The demo job runner reads a project from the database before it hands it
   to `scs_demo` or applies a demo version, so a rename that happened while

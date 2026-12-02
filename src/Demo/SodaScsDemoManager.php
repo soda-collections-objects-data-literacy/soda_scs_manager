@@ -348,10 +348,10 @@ class SodaScsDemoManager {
         log: FALSE,
       );
     }
-    // A handover to scs_demo follows unless it owns the project already; it
-    // redeploys the WissKI with the new folder path itself.
-    $handoverFollows = $project->getOwner()?->getAccountName() !== SodaScsProtectedAccounts::DEMO_ACCOUNT_NAME;
-    $renameResult = $this->renameProject($project, self::SOURCE_PROJECT_LABEL, !$handoverFollows);
+    // The WissKI is pointed at the renamed folder now, although a handover
+    // may redeploy it again: a handover that fails or never runs must not
+    // leave it bound to the old folder name.
+    $renameResult = $this->renameProject($project, self::SOURCE_PROJECT_LABEL);
     if (!$renameResult->success) {
       return $renameResult;
     }
@@ -376,7 +376,7 @@ class SodaScsDemoManager {
       'queuedAt' => $this->time->getCurrentTime(),
     ]);
     return $this->withRunner(SodaScsResult::success(
-      message: (string) $this->t('@project is now the demo project. It is handed to the account @account in the background; its WissKI restarts once.', [
+      message: (string) $this->t('@project is now the demo project. It is handed to the account @account in the background; its WissKI restarts.', [
         '@account' => SodaScsProtectedAccounts::DEMO_ACCOUNT_NAME,
         '@project' => $project->label(),
       ]),
@@ -569,10 +569,8 @@ class SodaScsDemoManager {
    *   The project.
    * @param string $label
    *   The new label.
-   * @param bool $rebindWisskis
-   *   FALSE when a following step redeploys the WissKIs anyway.
    */
-  protected function renameProject(SodaScsProjectInterface $project, string $label, bool $rebindWisskis = TRUE): SodaScsResult {
+  protected function renameProject(SodaScsProjectInterface $project, string $label): SodaScsResult {
     $previousLabel = (string) $project->label();
     if ($previousLabel === $label) {
       return SodaScsResult::success(message: '', data: []);
@@ -599,7 +597,7 @@ class SodaScsDemoManager {
     if ($folderResult->success && $this->projectMountManager->needsProjectMount($project)) {
       $this->projectMountManager->ensureProjectMounted($project);
     }
-    if ($folderResult->success && $rebindWisskis) {
+    if ($folderResult->success) {
       $this->wisskiTeamFolderRebind->rebindAfterRename($project, $previousLabel);
     }
     return SodaScsResult::success(message: '', data: []);

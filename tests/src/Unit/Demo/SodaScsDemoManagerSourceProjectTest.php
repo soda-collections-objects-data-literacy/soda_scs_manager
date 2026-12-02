@@ -153,10 +153,13 @@ class SodaScsDemoManagerSourceProjectTest extends UnitTestCase {
   }
 
   /**
-   * A handover follows for another owner; it redeploys the WissKI itself.
+   * The rename before a handover rebinds the WissKIs too.
+   *
+   * A handover that fails or never runs must not leave them on the old name.
    */
-  public function testRenameBeforeHandoverLeavesWisskisToTheHandover(): void {
-    $this->wisskiTeamFolderRebind->expects($this->never())->method('rebindAfterRename');
+  public function testRenameBeforeHandoverRebindsWisskis(): void {
+    $this->wisskiTeamFolderRebind->expects($this->once())->method('rebindAfterRename')
+      ->with($this->isInstanceOf(SodaScsProjectInterface::class), 'Old name')->willReturn([]);
 
     $this->assertTrue($this->manager()->setSourceProject($this->project('alice', NULL, 'Old name'))->success);
   }
