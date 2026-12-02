@@ -558,12 +558,15 @@ class SodaScsContainerHelpers {
    *   - 'workingDir': Optional working directory.
    *   - 'env': Optional environment variables.
    *   - 'privileged': Optional privileged mode.
+   *   - 'logFailure': FALSE for probes whose non-zero exit is an expected
+   *     answer (e.g. "not finished yet"); failures are then not logged.
    *
    * @return \Drupal\soda_scs_manager\ValueObject\SodaScsResult
    *   The Soda SCS result.
    */
   public function executeDockerExecCommand(array $requestParams): SodaScsResult {
     $timeout = (int) ($requestParams['timeout'] ?? 600);
+    $logFailure = (bool) ($requestParams['logFailure'] ?? TRUE);
     $detach = (bool) ($requestParams['detach'] ?? FALSE);
 
     // Create the exec command.
@@ -575,6 +578,7 @@ class SodaScsContainerHelpers {
       return SodaScsResult::failure(
         error: $createResponse['error'],
         message: (string) $this->t('Failed to create exec command.'),
+        log: $logFailure,
       );
     }
 
@@ -599,6 +603,7 @@ class SodaScsContainerHelpers {
       return SodaScsResult::failure(
         error: $startResponse['error'],
         message: (string) $this->t('Failed to start exec command.'),
+        log: $logFailure,
       );
     }
 
@@ -618,6 +623,7 @@ class SodaScsContainerHelpers {
       return SodaScsResult::failure(
         error: $waitForContainerExecStateResponse->error,
         message: 'Failed to wait for container exec state.',
+        log: $logFailure,
       );
     }
 
@@ -630,6 +636,7 @@ class SodaScsContainerHelpers {
       return SodaScsResult::failure(
         error: $inspectResponse['error'],
         message: 'Failed to inspect exec command.',
+        log: $logFailure,
       );
     }
 
@@ -658,6 +665,7 @@ class SodaScsContainerHelpers {
       return SodaScsResult::failure(
         message: "Command failed with exit code: {$exitCode}",
         error: $errorDetail,
+        log: $logFailure,
       );
     }
   }

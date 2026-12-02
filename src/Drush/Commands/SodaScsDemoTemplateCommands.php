@@ -68,9 +68,9 @@ final class SodaScsDemoTemplateCommands extends DrushCommands {
    *   Command options.
    */
   #[CLI\Command(name: 'soda_scs_manager:demo-import', aliases: ['scs:demo-import', 'scs-demo-import'])]
-  #[CLI\Argument(name: 'archive', description: 'Path of demo-v{version}.tar.gz.')]
+  #[CLI\Argument(name: 'archive', description: 'Path of demo-v{version}.tar.gz; demo-v{version}.tar.gz.sha256 must be in the same directory.')]
   #[CLI\Option(name: 'activate', description: 'Use the imported version for new demos and resets.')]
-  #[CLI\Usage(name: 'drush soda_scs_manager:demo-import /var/scs-manager/snapshots/_demo-templates/_incoming/demo-v1.2.5.tar.gz --activate', description: 'Import version 1.2.5 and make it active.')]
+  #[CLI\Usage(name: 'drush soda_scs_manager:demo-import /var/scs-manager/snapshots/_demo-templates/_incoming/demo-v1.2.5.tar.gz --activate', description: 'Import version 1.2.5 and make it active. demo-v1.2.5.tar.gz.sha256 must be in _incoming too.')]
   public function demoImport(string $archive, array $options = ['activate' => FALSE]): int {
     $result = $this->templateArchive->import($archive, !empty($options['activate']));
     if (!$result->success) {

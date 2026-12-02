@@ -145,6 +145,8 @@ class SodaScsDemoWisskiTransferTest extends UnitTestCase {
         ],
         'containerName' => 'wisski-demo--drupal',
         'user' => 'www-data',
+        // Issue 3643147: "not finished yet" is no error entry.
+        'logFailure' => FALSE,
       ])
       ->willReturn(SodaScsResult::success([], 'ok'));
 

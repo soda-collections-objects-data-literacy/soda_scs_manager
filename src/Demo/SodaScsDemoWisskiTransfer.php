@@ -187,6 +187,9 @@ class SodaScsDemoWisskiTransfer {
       'cmd' => ['test', '-f', self::INSTALL_COMPLETE_MARKER, '-a', '!', '-e', self::INSTALL_IN_PROGRESS_MARKER],
       'containerName' => $this->containerHelpers->getComponentContainerName($wisskiComponent),
       'user' => 'www-data',
+      // "Not finished yet" (exit 1, or 409 while the container starts) is
+      // the expected answer while polling; the job logs the final timeout.
+      'logFailure' => FALSE,
     ])->success;
   }
 
