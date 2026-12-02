@@ -26,6 +26,11 @@ trait SodaScsProjectScopedCreateFormTrait {
   private const PROJECT_SELECT_ELEMENT = 'scsProject';
 
   /**
+   * Header the wizard and the add-application popup send with their posts.
+   */
+  private const FETCH_REQUEST_HEADER = 'X-Soda-Scs-Form-Fetch';
+
+  /**
    * Whether ?deferProject=1 should render the form without a project choice.
    *
    * Only the string "1" counts, so a stray flag cannot hide the picker.
@@ -55,6 +60,51 @@ trait SodaScsProjectScopedCreateFormTrait {
     return $request
       && self::queryDefersProjectSelection($request->query->get('deferProject'))
       && $request->query->get('validateOnly') === '1';
+  }
+
+  /**
+   * Whether the form was posted in the background (wizard, popup).
+   *
+   * The scripts send this header; they read the reason of a failure from
+   * the returned form markup.
+   */
+  protected function isFetchRequest(): bool {
+    $request = $this->getRequest();
+    return $this->isValidateOnlyRequest()
+      || ($request && $request->headers->get(self::FETCH_REQUEST_HEADER) === '1');
+  }
+
+  /**
+   * Validate handler: puts form-level errors into the form markup.
+   *
+   * Errors without a field (setErrorByName('')) only reach the messenger,
+   * and whether the page prints the messages depends on the theme. For a
+   * background request the scripts would see no reason and take a failed
+   * check for a passed one. Runs after all other validate handlers.
+   */
+  public function exposeFormLevelErrors(array &$form, FormStateInterface $form_state): void {
+    $error = $form_state->getErrors()[''] ?? NULL;
+    if ($error === NULL || !$this->isFetchRequest()) {
+      return;
+    }
+    $form['soda_scs_form_level_error'] = [
+      '#type' => 'container',
+      '#weight' => -1000,
+      '#attributes' => [
+        'class' => ['messages', 'messages--error'],
+        'role' => 'alert',
+      ],
+      'message' => ['#markup' => $error],
+    ];
+  }
+
+  /**
+   * Registers exposeFormLevelErrors() after the form's own validation.
+   */
+  protected function addFormLevelErrorHandler(array &$form): void {
+    // Setting #validate keeps the form builder from adding ::validateForm.
+    $form['#validate'] = $form['#validate'] ?? ['::validateForm'];
+    $form['#validate'][] = '::exposeFormLevelErrors';
   }
 
   /**
@@ -111,6 +161,7 @@ trait SodaScsProjectScopedCreateFormTrait {
     if (!isset($form['partOfProjects'])) {
       return;
     }
+    $this->addFormLevelErrorHandler($form);
     $form['partOfProjects']['#access'] = FALSE;
 
     // The create-project wizard collects application fields before a project

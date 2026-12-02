@@ -180,6 +180,7 @@
           appQueue: [],
           appQueueIndex: 0,
           appSnapshots: {},
+          appFailures: [],
           invitedPeople: [],
           creating: false,
           validating: false,
@@ -202,6 +203,7 @@
           state.appQueue = [];
           state.appQueueIndex = 0;
           state.appSnapshots = {};
+          state.appFailures = [];
           state.invitedPeople = [];
           state.creating = false;
           if (invitedList) {
@@ -374,6 +376,7 @@
           return fetch(formEl.getAttribute('action') || window.location.href, {
             method: 'POST',
             credentials: 'same-origin',
+            headers: { 'X-Soda-Scs-Form-Fetch': '1' },
             body: formData,
           }).then(function (response) {
             return response.text().then(function (html) {
@@ -656,6 +659,7 @@
           return fetch(url + '&validateOnly=1', {
             method: 'POST',
             credentials: 'same-origin',
+            headers: { 'X-Soda-Scs-Form-Fetch': '1' },
             body: formData,
           }).then(function (response) {
             // A redirect (for example to the login page when the session
@@ -874,22 +878,28 @@
           banner.textContent = text;
         }
 
-        function failRemainingApps(type, detail) {
-          state.creating = false;
-          setBusy(false);
-          setReviewStatus('');
-          var from = state.appQueue.indexOf(type);
-          var remaining = from === -1 ? [] : state.appQueue.slice(from);
-          var names = remaining.map(function (item) {
-            return appLabels[item] || item;
-          }).join(', ');
-          var message = Drupal.t('The project was created, but these applications were not: @apps.', {
-            '@apps': names || (appLabels[type] || type),
+        /**
+         * Notes that an application was not created and goes on with the next.
+         *
+         * The applications of a project do not depend on each other, so one
+         * failure must not keep the others from being created.
+         */
+        function failApp(index, detail) {
+          var type = state.appQueue[index];
+          state.appFailures.push({
+            label: appLabels[type] || type,
+            detail: detail || Drupal.t('The server gave no reason.'),
           });
-          if (detail) {
-            message += ' ' + detail;
-          }
-          setReviewError(message);
+          createQueuedApps(index + 1);
+        }
+
+        function showAppFailures() {
+          var reasons = state.appFailures.map(function (failure) {
+            return failure.label + ': ' + failure.detail;
+          }).join(' ');
+          setReviewError(Drupal.t('The project was created, but these applications were not: @apps.', {
+            '@apps': state.appFailures.map(function (failure) { return failure.label; }).join(', '),
+          }) + ' ' + reasons);
           nextBtn.hidden = true;
           finishBtn.hidden = false;
           prevBtn.hidden = true;
@@ -901,6 +911,10 @@
             state.creating = false;
             setBusy(false);
             setReviewStatus('');
+            if (state.appFailures.length) {
+              showAppFailures();
+              return;
+            }
             goToPhase('done');
             return;
           }
@@ -911,17 +925,17 @@
           var staging = root.querySelector('[data-cpw-staging]');
           var url = appFormUrl(type, state.projectId);
           if (!url || !staging) {
-            failRemainingApps(type);
+            failApp(index);
             return;
           }
           loadForm(url, staging, function (loaded) {
             if (!loaded) {
-              failRemainingApps(type);
+              failApp(index);
               return;
             }
             var formEl = loaded.querySelector('form');
             if (!formEl) {
-              failRemainingApps(type);
+              failApp(index);
               return;
             }
             hideFieldByName(loaded, 'owner');
@@ -931,12 +945,12 @@
             ensureMachineNameFromLabel(formEl);
             submitForm(formEl).then(function (result) {
               if (!result.success) {
-                failRemainingApps(type, collectFormErrors(result.html).join(' '));
+                failApp(index, collectFormErrors(result.html).join(' '));
                 return;
               }
               createQueuedApps(index + 1);
             }).catch(function () {
-              failRemainingApps(type);
+              failApp(index, Drupal.t('The request failed.'));
             });
           });
         }
@@ -978,6 +992,7 @@
               return;
             }
             state.projectId = result.id || null;
+            state.appFailures = [];
             var labelInput = formEl.querySelector('[name="label[0][value]"]');
             if (labelInput && labelInput.value) {
               state.projectLabel = labelInput.value;

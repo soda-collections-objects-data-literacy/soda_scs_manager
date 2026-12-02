@@ -34,6 +34,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their behaviour; turn it on in the settings once Bearer validation is set
   up. A refused WissKI creation is now logged with the reason.
   Related: [#3643127](https://www.drupal.org/project/soda_scs_manager/issues/3643127).
+- The create-project wizard shows errors that belong to no field (for
+  example "Your Nextcloud account is not connected") at the application
+  step, before the project is created, whatever the theme prints. When an
+  application cannot be created, the wizard still creates the others and
+  names the reason for each one that failed.
+  Related: [#3643126](https://www.drupal.org/project/soda_scs_manager/issues/3643126).
 
 ## [4.9.1] - 2026-11-30
 

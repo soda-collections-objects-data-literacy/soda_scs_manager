@@ -21,6 +21,8 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversMethod(SodaScsProjectScopedCreateFormTrait::class, 'submitValidateOnly')]
 #[CoversMethod(SodaScsProjectScopedCreateFormTrait::class, 'getEditedFieldNames')]
 #[CoversMethod(SodaScsProjectScopedCreateFormTrait::class, 'applySelectedProject')]
+#[CoversMethod(SodaScsProjectScopedCreateFormTrait::class, 'exposeFormLevelErrors')]
+#[CoversMethod(SodaScsProjectScopedCreateFormTrait::class, 'addFormLevelErrorHandler')]
 #[Group('soda_scs_manager')]
 class SodaScsProjectScopedCreateFormTraitTest extends UnitTestCase {
 
@@ -123,6 +125,70 @@ class SodaScsProjectScopedCreateFormTraitTest extends UnitTestCase {
     $this->assertNull($form_state->getValue('partOfProjects'));
   }
 
+  /**
+   * Issue 3643126: a form-level error of a background post is in the markup.
+   *
+   * @param \Symfony\Component\HttpFoundation\Request $request
+   *   The request of the post.
+   * @param bool $expected
+   *   Whether the error element is added.
+   */
+  #[DataProvider('providerFormLevelErrorRequests')]
+  public function testFormLevelErrorIsInMarkupOnlyForBackgroundPosts(Request $request, bool $expected): void {
+    $form_state = new FormState();
+    $form_state->setErrorByName('', 'Your Nextcloud account is not connected.');
+    $form = [];
+
+    (new ValidateOnlyProbe($request))->exposeFormLevelErrors($form, $form_state);
+
+    $this->assertSame($expected, isset($form['soda_scs_form_level_error']));
+    if ($expected) {
+      $this->assertSame('Your Nextcloud account is not connected.', $form['soda_scs_form_level_error']['message']['#markup']);
+      $this->assertContains('messages--error', $form['soda_scs_form_level_error']['#attributes']['class']);
+    }
+  }
+
+  /**
+   * Requests and whether they are background posts.
+   *
+   * @return array<string, array{0: \Symfony\Component\HttpFoundation\Request, 1: bool}>
+   *   The cases.
+   */
+  public static function providerFormLevelErrorRequests(): array {
+    $header = new Request(['project' => '1']);
+    $header->headers->set('X-Soda-Scs-Form-Fetch', '1');
+    return [
+      'validate-only' => [new Request(['deferProject' => '1', 'validateOnly' => '1']), TRUE],
+      'wizard header' => [$header, TRUE],
+      'normal page post' => [new Request(['project' => '1']), FALSE],
+    ];
+  }
+
+  /**
+   * Field errors are left to the form; nothing is added.
+   */
+  public function testFieldErrorAddsNothing(): void {
+    $form_state = new FormState();
+    $form_state->setErrorByName('label', 'Label is required.');
+    $form = [];
+
+    (new ValidateOnlyProbe(new Request(['deferProject' => '1', 'validateOnly' => '1'])))->exposeFormLevelErrors($form, $form_state);
+
+    $this->assertSame([], $form);
+  }
+
+  /**
+   * The handler runs after the form's own validation.
+   */
+  public function testHandlerIsRegisteredAfterValidateForm(): void {
+    $form = ['partOfProjects' => []];
+    $probe = new ValidateOnlyProbe(new Request(['deferProject' => '1']));
+
+    $probe->buildScope($form);
+
+    $this->assertSame(['::validateForm', '::exposeFormLevelErrors'], $form['#validate']);
+  }
+
 }
 
 /**
@@ -184,6 +250,13 @@ class ValidateOnlyProbe extends EditedFieldNamesBase {
    */
   public function editedFieldNames(FormStateInterface $form_state): array {
     return $this->traitGetEditedFieldNames($form_state);
+  }
+
+  /**
+   * Runs buildProjectScope().
+   */
+  public function buildScope(array &$form): void {
+    $this->buildProjectScope($form);
   }
 
   /**

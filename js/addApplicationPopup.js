@@ -311,6 +311,7 @@
             fetch(formEl.getAttribute('action') || window.location.href, {
               method: 'POST',
               credentials: 'same-origin',
+              headers: { 'X-Soda-Scs-Form-Fetch': '1' },
               body: formData,
             })
               .then(function (response) {
