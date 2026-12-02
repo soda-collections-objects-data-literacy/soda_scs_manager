@@ -31,26 +31,29 @@ class SodaScsWebprotegeHelpersOidcProbeTest extends UnitTestCase {
    * The answer decides between enabled, disabled and unknown.
    */
   #[DataProvider('provideAnswers')]
-  public function testAnswerDecidesSsoState(Response|\Throwable $answer, ?bool $expected): void {
+  public function testAnswerDecidesSsoState(Response|\Throwable $answer, ?bool $expected, string $expectedReason): void {
     $client = new Client(['handler' => HandlerStack::create(new MockHandler([$answer]))]);
 
-    $this->assertSame($expected, SodaScsWebprotegeHelpers::probeOidcLogin($client, 'http://webprotege:8080'));
+    $probe = SodaScsWebprotegeHelpers::probeOidcLogin($client, 'http://webprotege:8080');
+
+    $this->assertSame($expected, $probe['enabled']);
+    $this->assertSame($expectedReason, $probe['reason']);
   }
 
   /**
    * Answers of WebProtégé and the expected result.
    *
-   * @return array<string, array{0: \GuzzleHttp\Psr7\Response|\Throwable, 1: bool|null}>
+   * @return array<string, array{0: \GuzzleHttp\Psr7\Response|\Throwable, 1: bool|null, 2: string}>
    *   The cases.
    */
   public static function provideAnswers(): array {
     return [
-      'redirect to Keycloak' => [new Response(302, ['Location' => 'https://auth.test/']), TRUE],
-      'see other' => [new Response(303), TRUE],
-      'no OIDC servlet' => [new Response(404), FALSE],
-      'server error' => [new Response(503), NULL],
-      'plain page' => [new Response(200), NULL],
-      'not reachable' => [new ConnectException('refused', new Request('GET', 'http://webprotege:8080')), NULL],
+      'redirect to Keycloak' => [new Response(302, ['Location' => 'https://auth.test/']), TRUE, ''],
+      'see other' => [new Response(303), TRUE, ''],
+      'no OIDC servlet' => [new Response(404), FALSE, ''],
+      'server error' => [new Response(503), NULL, 'it answered HTTP 503'],
+      'plain page' => [new Response(200), NULL, 'it answered HTTP 200'],
+      'not reachable' => [new ConnectException('refused', new Request('GET', 'http://webprotege:8080')), NULL, 'the request failed: refused'],
     ];
   }
 
@@ -73,7 +76,10 @@ class SodaScsWebprotegeHelpersOidcProbeTest extends UnitTestCase {
    * No URL, no request.
    */
   public function testEmptyBaseUrlIsUnknown(): void {
-    $this->assertNull(SodaScsWebprotegeHelpers::probeOidcLogin(new Client(['handler' => HandlerStack::create(new MockHandler([]))]), ''));
+    $probe = SodaScsWebprotegeHelpers::probeOidcLogin(new Client(['handler' => HandlerStack::create(new MockHandler([]))]), '');
+
+    $this->assertNull($probe['enabled']);
+    $this->assertSame('no WebProtégé URL is configured', $probe['reason']);
   }
 
 }

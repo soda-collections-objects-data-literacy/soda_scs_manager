@@ -717,7 +717,14 @@ class SodaScsServiceHelpers {
     if (($cached = $this->cache->get($cid)) !== FALSE) {
       return (bool) $cached->data;
     }
-    $isOff = SodaScsWebprotegeHelpers::probeOidcLogin($this->httpClient, $baseUrl) === FALSE;
+    $probe = SodaScsWebprotegeHelpers::probeOidcLogin($this->httpClient, $baseUrl);
+    if ($probe['enabled'] === NULL) {
+      $this->loggerFactory->get('soda_scs_manager')->notice('Could not tell whether WebProtégé at @url has its OIDC login, so its link keeps single sign-on: @reason.', [
+        '@url' => $baseUrl,
+        '@reason' => $probe['reason'],
+      ]);
+    }
+    $isOff = $probe['enabled'] === FALSE;
     $this->cache->set($cid, $isOff, time() + self::WEBPROTEGE_SSO_PROBE_CACHE_SECONDS);
     return $isOff;
   }

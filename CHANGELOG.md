@@ -26,7 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Open WebProtégé" no longer ends in a 404 when WebProtégé runs without
   single sign-on: the link then opens WebProtégé with its own login.
   `drush scs:check` has a new row "WebProtégé single sign-on" that warns
-  when the OIDC login of WebProtégé is off.
+  when the OIDC login of WebProtégé is off, and says why when it could not
+  check; the link logs that case as a notice.
   Related: [#3643146](https://www.drupal.org/project/soda_scs_manager/issues/3643146).
 - "Use OIDC Bearer token for Nextcloud" has one default (on) in the
   settings form, the code and new installs. Before, the form showed it on

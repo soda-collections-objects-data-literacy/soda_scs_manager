@@ -152,13 +152,14 @@ class SodaScsWebprotegeHelpers {
    * @param float $timeoutSeconds
    *   Connect and request timeout.
    *
-   * @return bool|null
-   *   TRUE for a redirect, FALSE for a 404, NULL when the answer says
-   *   neither (WebProtégé down, other status).
+   * @return array{enabled: bool|null, reason: string}
+   *   'enabled' is TRUE for a redirect, FALSE for a 404 and NULL when the
+   *   answer says neither; only then 'reason' says why (request error or
+   *   status).
    */
-  public static function probeOidcLogin(ClientInterface $httpClient, string $baseUrl, float $timeoutSeconds = 3.0): ?bool {
+  public static function probeOidcLogin(ClientInterface $httpClient, string $baseUrl, float $timeoutSeconds = 3.0): array {
     if ($baseUrl === '') {
-      return NULL;
+      return ['enabled' => NULL, 'reason' => 'no WebProtégé URL is configured'];
     }
     try {
       $response = $httpClient->request('GET', self::normalizeHost($baseUrl) . self::OIDC_LOGIN_PATH, [
@@ -168,14 +169,17 @@ class SodaScsWebprotegeHelpers {
         'timeout'         => $timeoutSeconds,
       ]);
     }
-    catch (\Throwable) {
-      return NULL;
+    catch (\Throwable $e) {
+      return ['enabled' => NULL, 'reason' => 'the request failed: ' . $e->getMessage()];
     }
     $statusCode = $response->getStatusCode();
     if ($statusCode >= 300 && $statusCode < 400) {
-      return TRUE;
+      return ['enabled' => TRUE, 'reason' => ''];
     }
-    return $statusCode === 404 ? FALSE : NULL;
+    if ($statusCode === 404) {
+      return ['enabled' => FALSE, 'reason' => ''];
+    }
+    return ['enabled' => NULL, 'reason' => 'it answered HTTP ' . $statusCode];
   }
 
   /**

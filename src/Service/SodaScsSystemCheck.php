@@ -547,10 +547,11 @@ class SodaScsSystemCheck {
   private function checkWebprotegeSso(string $group, string $webprotegeHost): SodaScsSystemCheckResult {
     $id = 'webprotege_sso';
     $title = (string) $this->t('WebProtégé single sign-on');
-    return match (SodaScsWebprotegeHelpers::probeOidcLogin($this->httpClient, $webprotegeHost, (float) self::PROBE_TIMEOUT_SECONDS)) {
+    $probe = SodaScsWebprotegeHelpers::probeOidcLogin($this->httpClient, $webprotegeHost, (float) self::PROBE_TIMEOUT_SECONDS);
+    return match ($probe['enabled']) {
       TRUE => $this->ok($id, $group, $title, (string) $this->t('enabled')),
       FALSE => $this->warning($id, $group, $title, (string) $this->t('disabled'), (string) $this->t('WebProtégé OIDC SSO is disabled: /webprotege/oidc/login answers 404. Users get the WebProtégé login page instead. Set WEBPROTEGE_OIDC_ISSUER_URI, WEBPROTEGE_OIDC_CLIENT_ID and WEBPROTEGE_OIDC_CLIENT_SECRET for WebProtégé.')),
-      NULL => $this->warning($id, $group, $title, (string) $this->t('not checked'), (string) $this->t('/webprotege/oidc/login answered neither with a redirect nor with 404.')),
+      NULL => $this->warning($id, $group, $title, (string) $this->t('not checked'), (string) $this->t('/webprotege/oidc/login answered neither with a redirect nor with 404: @reason.', ['@reason' => $probe['reason']])),
     };
   }
 
