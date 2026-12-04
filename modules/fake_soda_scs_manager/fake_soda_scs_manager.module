@@ -1,0 +1,65 @@
+<?php
+
+/**
+ * @file
+ * Fake SSO identities for the accounts of a development site.
+ */
+
+declare(strict_types=1);
+
+use Drupal\user\UserInterface;
+
+/**
+ * Implements hook_user_insert().
+ */
+function fake_soda_scs_manager_user_insert(UserInterface $account): void {
+  fake_soda_scs_manager_connect_user($account);
+}
+
+/**
+ * Gives an account a fake Keycloak identity and a connected Drive account.
+ *
+ * On a real site accounts come from Keycloak and carry its user id as
+ * openid_connect authname; projects and applications need it. Here every
+ * account gets one, plus the matching user in the fake Keycloak.
+ */
+function fake_soda_scs_manager_connect_user(UserInterface $account): void {
+  if ($account->isAnonymous()) {
+    return;
+  }
+  $client = (string) \Drupal::config('soda_scs_manager.settings')
+    ->get('keycloak.keycloakTabs.generalSettings.fields.OpenIdConnectClientMachineName');
+  if ($client === '') {
+    return;
+  }
+  $provider = 'openid_connect.' . $client;
+  /** @var \Drupal\externalauth\AuthmapInterface $authmap */
+  $authmap = \Drupal::service('externalauth.authmap');
+  $ssoUuid = $authmap->get((int) $account->id(), $provider);
+  if (!is_string($ssoUuid) || $ssoUuid === '') {
+    $ssoUuid = \Drupal::service('uuid')->generate();
+    $authmap->save($account, $provider, $ssoUuid);
+  }
+  $users = \Drupal::keyValue('fake_soda_scs_manager.keycloak.users');
+  if (!$users->has($ssoUuid)) {
+    $users->set($ssoUuid, [
+      'id' => $ssoUuid,
+      'username' => $account->getAccountName(),
+      'email' => $account->getEmail() ?: $account->getAccountName() . '@example.invalid',
+      'enabled' => TRUE,
+      'groups' => [],
+    ]);
+  }
+  // A connected Drive account, stored the way the module stores one (app
+  // password in user data, Nextcloud login name on the Keycloak user):
+  // WissKI and the project mounts need it.
+  /** @var \Drupal\soda_scs_manager\Helpers\SodaScsNextcloudHelpers $nextcloud */
+  $nextcloud = \Drupal::service('soda_scs_manager.nextcloud.helpers');
+  if ($nextcloud->getMountCredentials($account) === NULL) {
+    $nextcloud->persistNextcloudCredentials(
+      $account,
+      $nextcloud->expectedNextcloudUsernameForKeycloakId($ssoUuid),
+      'fake-app-password',
+    );
+  }
+}

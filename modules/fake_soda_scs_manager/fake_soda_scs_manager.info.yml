@@ -1,0 +1,8 @@
+name: 'SODa SCS manager fake services'
+type: module
+description: 'Development only: answers every service call of the SCS Manager with canned data, so the frontend works without Portainer, Keycloak, Nextcloud, the triplestore, WebProtégé, JupyterHub or a database server. Never enable it on a production site.'
+package: SODa SCS (development)
+core_version_requirement: ^11.2
+lifecycle: experimental
+dependencies:
+  - soda_scs_manager:soda_scs_manager

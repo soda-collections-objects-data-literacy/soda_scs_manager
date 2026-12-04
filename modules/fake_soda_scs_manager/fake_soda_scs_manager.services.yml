@@ -1,0 +1,11 @@
+services:
+  fake_soda_scs_manager.responder:
+    class: Drupal\fake_soda_scs_manager\HttpClientMiddleware\FakeServiceResponder
+    arguments: ['@logger.factory', '@keyvalue', '@uuid']
+
+  # Answers every outgoing request of the site; nothing reaches the network.
+  fake_soda_scs_manager.http_client_middleware:
+    class: Drupal\fake_soda_scs_manager\HttpClientMiddleware\FakeServicesMiddleware
+    arguments: ['@fake_soda_scs_manager.responder']
+    tags:
+      - { name: http_client_middleware }

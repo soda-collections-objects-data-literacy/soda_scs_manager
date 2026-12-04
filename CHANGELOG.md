@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New submodule `fake_soda_scs_manager` for frontend development: it
+  answers every service call of the Manager (Keycloak, Nextcloud, Drive
+  mounter, triplestore, WebProtégé, Portainer, JupyterHub, WissKI, SQL)
+  with fake data inside Drupal, so projects and applications can be
+  created, viewed and deleted without real services. No request leaves the
+  site. **It installs only where the environment variable
+  `FAKE_SODA_SCS_MANAGER_ALLOWED` is `1`; never enable it on a production
+  site.**
+
 ## [4.10.0] - 2026-12-02
 
 ### Changed

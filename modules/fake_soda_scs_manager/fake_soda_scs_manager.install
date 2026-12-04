@@ -1,0 +1,202 @@
+<?php
+
+/**
+ * @file
+ * Install, requirements and settings of the fake services.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+
+/**
+ * Implements hook_requirements().
+ */
+function fake_soda_scs_manager_requirements(string $phase): array {
+  $requirements = [];
+  // A literal: the module's classes are not autoloaded before install.
+  $allowedEnv = 'FAKE_SODA_SCS_MANAGER_ALLOWED';
+  if ($phase === 'install' && getenv($allowedEnv) !== '1') {
+    $requirements['fake_soda_scs_manager'] = [
+      'title' => new TranslatableMarkup('SODa SCS manager fake services'),
+      'description' => new TranslatableMarkup('This module replaces every service of the SCS Manager with fake data. It installs only where the environment variable @var is "1" (the dev-manager sets it).', ['@var' => $allowedEnv]),
+      'severity' => REQUIREMENT_ERROR,
+    ];
+  }
+  if ($phase === 'runtime') {
+    $requirements['fake_soda_scs_manager'] = [
+      'title' => new TranslatableMarkup('SODa SCS manager fake services'),
+      'value' => new TranslatableMarkup('Enabled'),
+      'description' => new TranslatableMarkup('Every service call answers with fake data and no request leaves the site. Development only.'),
+      'severity' => REQUIREMENT_WARNING,
+    ];
+  }
+  return $requirements;
+}
+
+/**
+ * Implements hook_install().
+ */
+function fake_soda_scs_manager_install(): void {
+  _fake_soda_scs_manager_apply_settings();
+  _fake_soda_scs_manager_ensure_wisski_version();
+  foreach (\Drupal::entityTypeManager()->getStorage('user')->loadMultiple() as $account) {
+    fake_soda_scs_manager_connect_user($account);
+  }
+}
+
+/**
+ * Settings that point every service at its fake host.
+ *
+ * Hosts end in .fake.invalid, which never resolves; the routes are the ones
+ * of Keycloak 26, Portainer 2.x, the OpenGDB proxy (RDF4J) and the module
+ * defaults.
+ *
+ * @return array<string, string>
+ *   Settings keys and values.
+ */
+function _fake_soda_scs_manager_settings(): array {
+  $kc = 'keycloak.keycloakTabs.';
+  $kcRoutes = $kc . 'routes.fields.';
+  $docker = 'portainer.routes.endpoints.dockerApi.';
+  return [
+    'scsHost' => 'fake.invalid',
+    'dbHost' => 'database.fake.invalid',
+    'dbPort' => '3306',
+    'dbRootPassword' => 'fake',
+    'dbManagementHost' => 'https://dbms.fake.invalid',
+    'jupyterhub.generalSettings.baseUrl' => 'https://jupyterhub.fake.invalid',
+    $kc . 'generalSettings.fields.keycloakUrl' => 'https://keycloak.fake.invalid',
+    $kc . 'generalSettings.fields.keycloakRealm' => 'fake',
+    $kc . 'generalSettings.fields.adminUsername' => 'fake',
+    $kc . 'generalSettings.fields.adminPassword' => 'fake',
+    $kc . 'generalSettings.fields.OpenIdConnectClientMachineName' => 'fake_sso',
+    $kcRoutes . 'misc.fields.tokenUrl' => '/realms/master/protocol/openid-connect/token',
+    $kcRoutes . 'clients.fields.baseUrl' => '/admin/realms/{realm}/clients',
+    $kcRoutes . 'clients.fields.crud.fields.createUrl' => '{empty}',
+    $kcRoutes . 'clients.fields.crud.fields.readAllUrl' => '{empty}',
+    $kcRoutes . 'clients.fields.crud.fields.readOneUrl' => '/{clientUuid}',
+    $kcRoutes . 'clients.fields.crud.fields.updateUrl' => '/{clientUuid}',
+    $kcRoutes . 'clients.fields.crud.fields.deleteUrl' => '/{clientUuid}',
+    $kcRoutes . 'clients.fields.healthCheck.fields.url' => '{empty}',
+    $kcRoutes . 'groups.fields.baseUrl' => '/admin/realms/{realm}/groups',
+    $kcRoutes . 'groups.fields.crud.fields.createUrl' => '{empty}',
+    $kcRoutes . 'groups.fields.crud.fields.readAllUrl' => '{empty}',
+    $kcRoutes . 'groups.fields.crud.fields.readOneUrl' => '/{groupId}',
+    $kcRoutes . 'groups.fields.crud.fields.updateUrl' => '/{groupId}',
+    $kcRoutes . 'groups.fields.crud.fields.deleteUrl' => '/{groupId}',
+    $kcRoutes . 'groups.fields.crud.fields.getMembersUrl' => '/{groupId}/members',
+    $kcRoutes . 'users.fields.baseUrl' => '/admin/realms/{realm}/users',
+    $kcRoutes . 'users.fields.crud.fields.createUrl' => '{empty}',
+    $kcRoutes . 'users.fields.crud.fields.readAllUrl' => '{empty}',
+    $kcRoutes . 'users.fields.crud.fields.readOneUrl' => '/{userId}',
+    $kcRoutes . 'users.fields.crud.fields.updateUrl' => '/{userId}',
+    $kcRoutes . 'users.fields.crud.fields.deleteUrl' => '/{userId}',
+    $kcRoutes . 'users.fields.crud.fields.getGroupsOfUserUrl' => '/{userId}/groups',
+    $kcRoutes . 'users.fields.crud.fields.addUserToGroupUrl' => '/{userId}/groups/{groupId}',
+    $kcRoutes . 'users.fields.crud.fields.removeUserFromGroupUrl' => '/{userId}/groups/{groupId}',
+    'nextcloud.generalSettings.baseUrl' => 'https://nextcloud.fake.invalid',
+    'nextcloud.generalSettings.adminUsername' => 'fake',
+    'nextcloud.generalSettings.adminPassword' => 'fake',
+    'nextcloud.generalSettings.oidcUsernamePrefix' => 'keycloak-',
+    'triplestore.generalSettings.host' => 'https://triplestore.fake.invalid',
+    'triplestore.generalSettings.internalHost' => 'https://triplestore.fake.invalid',
+    'triplestore.generalSettings.port' => '443',
+    'triplestore.generalSettings.adminUsername' => 'fake',
+    'triplestore.generalSettings.adminPassword' => 'fake',
+    'triplestore.routes.repositories.baseUrl' => '/rest/repositories',
+    'triplestore.routes.repositories.crud.createUrl' => '{empty}',
+    'triplestore.routes.repositories.crud.readAllUrl' => '{empty}',
+    'triplestore.routes.repositories.crud.readOneUrl' => '/{repositoryId}',
+    'triplestore.routes.repositories.crud.updateUrl' => '/{repositoryId}',
+    'triplestore.routes.repositories.crud.deleteUrl' => '/{repositoryId}',
+    'triplestore.routes.repositories.healthCheck.url' => '/{repositoryId}/size',
+    'triplestore.routes.users.baseUrl' => '/rest/security/users',
+    'triplestore.routes.users.crud.createUrl' => '/{userId}',
+    'triplestore.routes.users.crud.readAllUrl' => '{empty}',
+    'triplestore.routes.users.crud.readOneUrl' => '/{userId}',
+    'triplestore.routes.users.crud.updateUrl' => '/{userId}',
+    'triplestore.routes.users.crud.deleteUrl' => '/{userId}',
+    'triplestore.routes.misc.healthCheck.url' => '/protocol',
+    'triplestore.routes.misc.token.tokenUrl' => '/rest/login',
+    'portainer.portainerOptions.host' => 'https://portainer.fake.invalid',
+    'portainer.portainerOptions.authenticationToken' => 'fake',
+    'portainer.portainerOptions.endpointId' => '1',
+    'portainer.routes.endpoints.baseUrl' => '/api/endpoints',
+    'portainer.routes.endpoints.healthCheck.url' => '/{endpointId}',
+    $docker . 'baseUrl' => '/{endpointId}/docker',
+    $docker . 'exec.createUrl' => '/containers/{containerId}/exec',
+    $docker . 'exec.startUrl' => '/exec/{execId}/start',
+    $docker . 'exec.resizeUrl' => '/exec/{execId}/resize',
+    $docker . 'exec.inspectUrl' => '/exec/{execId}/json',
+    $docker . 'containers.baseUrl' => '/containers',
+    $docker . 'containers.crussrdr.createUrl' => '/create',
+    $docker . 'containers.crussrdr.readOneUrl' => '/{containerId}/json',
+    $docker . 'containers.crussrdr.readAllUrl' => '/json',
+    $docker . 'containers.crussrdr.updateUrl' => '/{containerId}/update',
+    $docker . 'containers.crussrdr.startUrl' => '/{containerId}/start',
+    $docker . 'containers.crussrdr.stopUrl' => '/{containerId}/stop',
+    $docker . 'containers.crussrdr.restartUrl' => '/{containerId}/restart',
+    $docker . 'containers.crussrdr.deleteUrl' => '/{containerId}',
+    $docker . 'containers.crussrdr.removeUrl' => '/{containerId}/prune',
+    $docker . 'volumes.baseUrl' => '/volumes',
+    $docker . 'volumes.crud.createUrl' => '/create',
+    $docker . 'volumes.crud.readAllUrl' => '{empty}',
+    $docker . 'volumes.crud.readOneUrl' => '/{volumeId}',
+    $docker . 'volumes.crud.updateUrl' => '/{volumeId}',
+    $docker . 'volumes.crud.deleteUrl' => '/{volumeId}',
+    'portainer.routes.stacks.baseUrl' => '/api/stacks',
+    'portainer.routes.stacks.crud.createUrl' => '/create/standalone/repository',
+    'portainer.routes.stacks.crud.readAllUrl' => '{empty}',
+    'portainer.routes.stacks.crud.readOneUrl' => '/{stackId}',
+    'portainer.routes.stacks.crud.updateUrl' => '/{stackId}',
+    'portainer.routes.stacks.crud.deleteUrl' => '/{stackId}',
+    'webprotege.generalSettings.host' => 'https://webprotege.fake.invalid',
+    'webprotege.generalSettings.apiBaseUrl' => 'https://webprotege.fake.invalid',
+    'webprotege.generalSettings.apiKey' => 'fake',
+    'wisski.instances.baseUrl' => 'https://{instanceId}.wisski.fake.invalid',
+    'wisski.instances.misc.healthCheck.url' => '/health',
+    'wisski.instances.versions.defaultVersion' => 'fake_1_0_0',
+    'wisski.instances.versions.development.componentVersion' => '3.x',
+    'wisski.instances.versions.development.composeStack' => '1.x',
+    'wisski.instances.versions.development.image' => 'latest',
+    'wisski.instances.versions.development.starterRecipe' => '1.x',
+    'wisski.instances.versions.development.defaultDataModelRecipe' => '1.x',
+    'wisski.instances.versions.development.varnishImage' => 'latest',
+  ];
+}
+
+/**
+ * Writes the fake settings into keys that are still empty.
+ *
+ * Keys a site already set stay as they are: a request to a real host then
+ * gets the middleware's 503 instead of reaching that host.
+ */
+function _fake_soda_scs_manager_apply_settings(): void {
+  $config = \Drupal::configFactory()->getEditable('soda_scs_manager.settings');
+  foreach (_fake_soda_scs_manager_settings() as $key => $value) {
+    if ((string) $config->get($key) === '') {
+      $config->set($key, $value);
+    }
+  }
+  $config->save();
+}
+
+/**
+ * Creates the WissKI version the fake settings name as default.
+ */
+function _fake_soda_scs_manager_ensure_wisski_version(): void {
+  $storage = \Drupal::entityTypeManager()->getStorage('soda_scs_wisski_component_ver');
+  if ($storage->load('fake_1_0_0')) {
+    return;
+  }
+  $storage->create([
+    'id' => 'fake_1_0_0',
+    'version' => '1.0.0',
+    'wisskiStack' => '1.0.0',
+    'wisskiImage' => '1.0.0',
+    'packageEnvironment' => '1.0.0',
+    'wisskiDefaultDataModelRecipe' => '1.0.0',
+    'wisskiStarterRecipe' => '1.0.0',
+  ])->save();
+}
